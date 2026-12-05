@@ -27,3 +27,18 @@
   consistency; the implementation and story notes treat its value as whole
   kobo, as requested. The README starter already had the `npm test` script, so
   `package.json` did not need a change.
+
+## Build 3: Architecture, state machine, and server skeleton
+**Name:** Moses Ajayi
+- **What I asked:** Add the Build 3 architecture and state diagrams, explicit
+  booking transitions, a small parameterized router, and a static Node HTTP
+  server with JSON errors and a health endpoint.
+- **What came back:** Mermaid layer/data/state diagrams; the booking state
+  machine; validated port configuration; a router and server; a static landing
+  page; and tests for state moves, routing, HTTP errors, and path containment.
+- **What was wrong with it (or "nothing"), and what I changed:** The Build 3
+  brief says there are no new product stories, so the story notes describe the
+  attendee flows as future capabilities and the visitor page as a placeholder.
+  The repository already used the Build 2 pending state; the new state machine
+  keeps that name and adds only the transitions in the brief. No other rules
+  from the prompt were unclear.

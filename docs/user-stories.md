@@ -110,3 +110,29 @@ these outcomes as domain rules and tests. It has no visitor-facing story yet.
   surfaces are delivered.
 - Important AI prompts and corrections are recorded in `docs/ai-log.md`.
 - Work is reviewed and merged through a pull request.
+
+## Build 3: Architecture, state machine, and server skeleton
+
+Build 3 adds no completed product story. It prepares the booking rules and
+server that later attendee stories will use. A visitor can load the static
+placeholder page, while `/health` is a server check rather than a product
+feature.
+
+| Role | What they will do | What Build 3 provides |
+|---|---|---|
+| Attendee | Pay for a pending booking, cancel it, or receive a refund in a later build. | An explicit state machine that allows or rejects those future changes. |
+| Attendee | Present a paid booking for check-in in a later build. | A `paid` to `checked_in` transition and final-state protection. |
+| Visitor | Open the public site. | A static HTML page served from `public/`; no event browsing flow is included yet. |
+
+The allowed and final booking states are documented in
+[`docs/architecture.md`](architecture.md). The server answers `GET /health`
+with `{"status":"ok"}` and serves files from `public/`.
+
+### Build 3 definition of done
+
+- Architecture layers, data model, and booking states are shown in
+  `docs/architecture.md`.
+- Tests cover every allowed and disallowed booking-state move.
+- The server starts, a real HTTP request to `/health` returns success, malformed
+  JSON returns a JSON 400, and unknown API paths return JSON 404.
+- Static requests cannot escape the `public/` directory.
