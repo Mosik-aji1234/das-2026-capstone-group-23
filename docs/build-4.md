@@ -89,7 +89,7 @@ Build a working REST API that keeps its data in memory.
 
 6. API tests with node:test that start the real server on a free port.
 
-Rules: money is whole cents; a declined card leaves the booking pending; a
+Rules: money is whole kobo; a declined mock payment leaves the booking pending; a
 booking can only be paid by the person who made it. Keep it simple. Do not add
 locks or transactions yet. When you are done, list every file you changed and
 any rule from this prompt that you were unsure about.

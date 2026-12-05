@@ -19,7 +19,8 @@ flowchart TD
 - **Repositories** read and write data; they may not decide business policy or call routes.
 - **External service adapters** wrap services such as the mock payment gateway; they may not decide booking state transitions.
 
-Build 3 provides the router and server shell; the service and repository layers are filled in by later Builds.
+Build 4 provides routes, services, a mock payment adapter, and an in-memory
+repository. Build 5 replaces in-memory storage with SQLite.
 
 ## Data model
 

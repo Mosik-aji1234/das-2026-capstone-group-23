@@ -1,11 +1,22 @@
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { createApp } from "./http/app.js";
+import { createApiRouter } from "./http/routes.js";
 import { loadConfig } from "./config.js";
+import { MemoryRepository } from "./repositories/memory.js";
+import { charge } from "./lib/mockPaymentGateway.js";
 
-// Start the server using the validated PORT setting.
+// Assemble the API with replaceable in-memory storage and mock payments.
+export function createApplication(dependencies = {}) {
+  const repository = dependencies.repository ?? new MemoryRepository();
+  const paymentGateway = dependencies.paymentGateway ?? { charge };
+  const router = createApiRouter({ repository, paymentGateway });
+  return createApp({ router, publicDir: dependencies.publicDir });
+}
+
+// Start the server using validated configuration and the default dependencies.
 export function startServer(config = loadConfig()) {
-  const server = createApp();
+  const server = createApplication();
   server.listen(config.port, () => {
     console.log("Event ticketing server listening on port " + config.port);
   });
