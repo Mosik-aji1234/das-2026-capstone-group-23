@@ -42,10 +42,16 @@ function sendError(response, error) {
   if (error instanceof DomainError) {
     const statusCode = {
       BAD_PATH: 400,
+      AUTHENTICATION_REQUIRED: 401,
       FORBIDDEN: 403,
       INVALID_JSON: 400,
       METHOD_NOT_ALLOWED: 405,
       NOT_FOUND: 404,
+      PAYMENT_DECLINED: 402,
+      CONFLICT: 409,
+      INVALID_STATE: 409,
+      INVALID_TRANSITION: 409,
+      SOLD_OUT: 409,
     }[error.code] ?? 400;
     sendJson(response, statusCode, {
       error: { code: error.code, message: error.message },

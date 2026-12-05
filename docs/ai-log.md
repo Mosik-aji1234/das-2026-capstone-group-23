@@ -42,3 +42,23 @@
   The repository already used the Build 2 pending state; the new state machine
   keeps that name and adds only the transitions in the brief. No other rules
   from the prompt were unclear.
+
+## Build 4: Working REST API (in memory)
+**Name:** Moses Ajayi
+- **What I asked:** Implement the in-memory REST API for event setup,
+  publishing, public search, ticket booking, mock payment and unpaid
+  cancellation. Document the Build 4 user outcomes and provide curl examples,
+  while keeping money in whole kobo and requiring `x-user-id` until Build 7.
+- **What came back:** An async in-memory repository, event and booking
+  services that reuse existing domain rules, a mock payment gateway, API routes
+  with consistent JSON errors, curl examples, role-based Build 4 stories and
+  API-level tests that start the real server on a free port.
+- **What was wrong with it (or "nothing"), and what I changed:** The brief's
+  required API list omitted the unpublish route even though Build 2's S04
+  criteria require unpublishing through the API, so I included that route and
+  documented it. The payment brief mentions a mock card, while the gateway rule
+  says it must never receive a card number; the API therefore accepts only a
+  boolean decline option. I kept the existing `maxPriceCents` query parameter
+  name for compatibility and treat its value as whole kobo. I added an API
+  assertion that a sold-out request does not change inventory. `npm test`
+  passes all 39 tests.

@@ -136,3 +136,30 @@ with `{"status":"ok"}` and serves files from `public/`.
 - The server starts, a real HTTP request to `/health` returns success, malformed
   JSON returns a JSON 400, and unknown API paths return JSON 404.
 - Static requests cannot escape the `public/` directory.
+
+## Build 4: Working REST API in memory
+
+Build 4 makes the organizer and attendee actions available through the API.
+Visitors can search the public event list; write requests use the temporary
+`x-user-id` header until login is added in Build 7.
+
+| ID | Role | What they do through the API | What they achieve |
+|---|---|---|---|
+| S02 | Organizer | Creates an event. | Receives a draft event with an id. |
+| S03 | Organizer | Adds ticket tiers to their draft event. | Sets whole-kobo prices and capacity. |
+| S04 | Organizer | Publishes or unpublishes their event. | Controls its presence in public search. |
+| S05 | Visitor / Attendee | Searches and sorts public events. | Finds published events by text, city, dates, price, and availability. |
+| S06 | Attendee | Books 1 to 10 tickets. | Receives a pending booking and reference, or a clear error if the request fails. |
+| S07 | Attendee | Pays for their pending booking using the mock payment result. | Confirms the booking, or can retry after a simulated decline. |
+| S06 | Attendee | Cancels their own unpaid booking. | Releases the reserved seats; paid bookings wait for the refund build. |
+
+The API examples and response shapes are in
+[`docs/api-examples.md`](api-examples.md). The Build 2 criteria for S02 to
+S06 apply here through HTTP as well; S07 criteria are listed in `docs/build-4.md`.
+
+### Build 4 definition of done
+
+- Every request in `docs/api-examples.md` works against the running server.
+- Success and error responses are JSON; errors use
+  `{"error":{"code":"...","message":"..."}}` and never include a stack trace.
+- API-level tests start the real HTTP server and cover the main stories.
