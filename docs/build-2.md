@@ -36,7 +36,15 @@
 
 ### S04: As an organizer, I want to publish and unpublish an event, so that I control when it goes public
 
-*Written by you, in pairs, during the Build 2 class. Add your three criteria here before you paste the AI prompt below.*
+- **Given** a draft event with at least one ticket tier
+  **When** the organizer publishes it
+  **Then** the event becomes published and appears in the public event list.
+- **Given** a draft event with no ticket tiers
+  **When** the organizer tries to publish it
+  **Then** the request is rejected with `INVALID_STATE`, and the event remains a hidden draft.
+- **Given** a published event
+  **When** the organizer unpublishes it
+  **Then** it becomes a draft and disappears from the public list.
 
 ### S05: As an attendee, I want to search, filter and sort published events, so that I can find one I like
 
@@ -61,12 +69,18 @@
 - **Given** any list of events
   **When** it is searched, filtered or sorted
   **Then** the original list is unchanged.
+- **Given** events with different remaining seat counts
+  **When** the attendee sorts by availability
+  **Then** events with the most seats left appear first.
+- **Given** published events with seats left and events that are sold out
+  **When** the attendee filters to only available events
+  **Then** sold-out events are left out.
 
 ### S06: As an attendee, I want to book a number of tickets from a tier, so that I get a place
 
 - **Given** a published event with 3 seats left in General
   **When** an attendee books 2
-  **Then** a pending booking is created for 2 seats, priced in whole cents, and 1 seat is left.
+  **Then** a pending booking is created for 2 seats, priced in whole kobo, and 1 seat is left.
 - **Given** 1 seat left
   **When** an attendee books 2
   **Then** the booking is rejected with `SOLD_OUT` and nothing changes.
@@ -128,7 +142,7 @@ Add the following. Do not change what already works.
 
 5. Add an "npm test" script to package.json.
 
-Rules: money is whole cents; dates are ISO strings; errors are DomainError with
+Rules: money is whole kobo; dates are ISO strings; errors are DomainError with
 a code; no mutation of inputs. When you are done, list every file you changed
 and any rule from this prompt that you were unsure about.
 ```

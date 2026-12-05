@@ -37,6 +37,24 @@ function requirePositiveInteger(value, label) {
   }
 }
 
+// Check ISO date-only strings and ISO timestamps without accepting impossible dates.
+function isValidIsoDate(value) {
+  const datePart = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return false;
+
+  const parsedDay = new Date(`${datePart}T00:00:00.000Z`);
+  if (Number.isNaN(parsedDay.getTime()) || parsedDay.toISOString().slice(0, 10) !== datePart) {
+    return false;
+  }
+
+  if (value.length === 10) return true;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    return false;
+  }
+
+  return Number.isFinite(Date.parse(value));
+}
+
 // Find an event or report a domain-level not-found error.
 function findEvent(store, eventId) {
   const event = store.events.get(eventId);
@@ -71,17 +89,74 @@ export function createEvent(store, details) {
   const city = requireText(details.city, "Event city");
   const venue = requireText(details.venue, "Event venue");
   const date = requireText(details.date, "Event date");
-  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-
-  if (!dateMatch) throw new DomainError("VALIDATION", "Event date must use YYYY-MM-DD.");
-  const parsedDate = new Date(`${date}T00:00:00.000Z`);
-  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
-    throw new DomainError("VALIDATION", "Event date must be a real calendar date.");
+  if (!isValidIsoDate(date)) {
+    throw new DomainError("VALIDATION", "Event date must be a real ISO date or timestamp.");
   }
 
-  const event = { id: newId(), title, city, venue, date, tierIds: [] };
+  const event = { id: newId(), title, city, venue, date, status: "draft", tierIds: [] };
   store.events.set(event.id, event);
   return event;
+}
+
+// Publish an event only after its organizer has added at least one ticket tier.
+export function publishEvent(store, eventId) {
+  requireStore(store);
+  const event = findEvent(store, requireText(eventId, "Event id"));
+  if (event.tierIds.length === 0) {
+    throw new DomainError("INVALID_STATE", "An event needs at least one ticket tier before publishing.");
+  }
+
+  event.status = "published";
+  return event;
+}
+
+// Return a published event to draft so it is hidden from public search.
+export function unpublishEvent(store, eventId) {
+  requireStore(store);
+  const event = findEvent(store, requireText(eventId, "Event id"));
+  event.status = "draft";
+  return event;
+}
+
+// Build fresh event summaries for public search or the organizer's draft list.
+export function listEventSummaries(store, options = {}) {
+  requireStore(store);
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new DomainError("VALIDATION", "List options must be an object.");
+  }
+  const { publishedOnly = true } = options;
+  if (typeof publishedOnly !== "boolean") {
+    throw new DomainError("VALIDATION", "publishedOnly must be true or false.");
+  }
+
+  const summaries = [];
+  for (const event of store.events.values()) {
+    if (publishedOnly && event.status !== "published") continue;
+
+    const tiers = event.tierIds.map((tierId) => {
+      const tier = store.tiers.get(tierId);
+      return {
+        id: tier.id,
+        name: tier.name,
+        priceKobo: tier.priceKobo,
+        capacity: tier.capacity,
+        sold: tier.sold,
+        available: tier.capacity - tier.sold,
+      };
+    });
+
+    summaries.push({
+      id: event.id,
+      title: event.title,
+      city: event.city,
+      venue: event.venue,
+      date: event.date,
+      status: event.status,
+      tiers,
+      totalAvailable: tiers.reduce((total, tier) => total + tier.available, 0),
+    });
+  }
+  return summaries;
 }
 
 // Add a ticket tier; prices are whole kobo and capacity is a positive integer.
@@ -120,6 +195,9 @@ export function bookTickets(store, details) {
   }
 
   const event = findEvent(store, requireText(details.eventId, "Event id"));
+  if (event.status !== "published") {
+    throw new DomainError("INVALID_STATE", "Tickets can only be booked for published events.");
+  }
   const tier = findTier(store, event, requireText(details.tierId, "Tier id"));
   const attendeeName = requireText(details.attendeeName, "Attendee name");
   if (!Number.isSafeInteger(details.quantity) || details.quantity < 1 || details.quantity > 10) {
@@ -142,7 +220,7 @@ export function bookTickets(store, details) {
     attendeeName,
     quantity: details.quantity,
     totalKobo,
-    status: "active",
+    status: "pending",
   };
 
   tier.sold += booking.quantity;
@@ -151,13 +229,13 @@ export function bookTickets(store, details) {
   return booking;
 }
 
-// Cancel an active booking once and release its seats.
+// Cancel a pending booking once and release its seats.
 export function cancelBooking(store, bookingId) {
   requireStore(store);
   const id = requireText(bookingId, "Booking id");
   const booking = store.bookingsById.get(id);
   if (!booking) throw new DomainError("NOT_FOUND", `Booking ${id} was not found.`);
-  if (booking.status !== "active") {
+  if (booking.status !== "pending") {
     throw new DomainError("CONFLICT", "This booking has already been cancelled.");
   }
 

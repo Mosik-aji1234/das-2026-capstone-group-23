@@ -7,6 +7,7 @@ import {
   findBookingByReference,
   getNextWaitlistEntry,
   joinWaitlist,
+  publishEvent,
 } from "../src/domain/inventory.js";
 import { DomainError } from "../src/domain/errors.js";
 
@@ -20,6 +21,7 @@ function main() {
     date: "2027-03-20",
   });
   const tier = addTier(store, event.id, { name: "General", priceKobo: 500000, capacity: 3 });
+  publishEvent(store, event.id);
 
   console.log(`${event.title} — ${tier.capacity} ${tier.name} seats`);
   const ada = bookTickets(store, {
