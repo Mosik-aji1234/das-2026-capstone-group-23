@@ -23,3 +23,90 @@ event pages, and the other full user journeys are introduced in later Builds.
 - `npm run benchmark` compares `Array.find` with `Map.get` and explains their
   average lookup complexity.
 - The work is delivered from a `build-1` branch through a pull request to `main`.
+
+## Build 2: Event search, sorting, backlog, and first tests
+
+Build 2 adds organizer event setup and publishing rules, plus attendee event
+discovery and ticket booking rules. The stories below describe what each role
+can achieve in this phase. The website and API connections come in later Builds.
+
+| ID | Role | What they do | What they achieve in Build 2 |
+|---|---|---|---|
+| S02 | Organizer | Creates an event with a title, city, venue, and valid date. | Gets a saved draft with a new id; drafts stay out of public results. |
+| S03 | Organizer | Adds ticket tiers with whole-kobo prices and seat capacities. | Can set up ticket types and see their initial inventory. |
+| S04 | Organizer | Publishes an event with tiers and can later unpublish it. | Controls whether the event appears in the public event list. |
+| S05 | Attendee | Searches, filters, and sorts published event summaries. | Can find events by text, city, date, price, and availability. |
+| S06 | Attendee | Books 1 to 10 tickets from a published event's tier. | Gets a pending booking when seats remain; an invalid or sold-out request changes nothing. |
+
+The public website and API are not part of this build, so Build 2 implements
+these outcomes as domain rules and tests. It has no visitor-facing story yet.
+
+### Build 2 acceptance criteria
+
+**S02 — Organizer creates events**
+
+- Given an organizer, when they create an event with title, city, venue, and a
+  valid date, then it is saved as a hidden draft with a new id.
+- Given a missing title or city, or an invalid date, when they create the event,
+  then `VALIDATION` is returned and nothing is saved.
+
+**S03 — Organizer adds ticket tiers**
+
+- Given a draft event, when the organizer adds General for 500000 kobo with
+  capacity 100, then the tier has 0 sold and 100 seats available.
+- Given an invalid fractional price or a capacity below 1, when the organizer
+  adds a tier, then `VALIDATION` is returned.
+- Given an unknown event id, when the organizer adds a tier, then `NOT_FOUND` is
+  returned.
+
+**S04 — Organizer controls publishing**
+
+- Given a draft event with a ticket tier, when the organizer publishes it, then
+  it appears in the public list.
+- Given a draft event with no ticket tiers, when the organizer publishes it,
+  then `INVALID_STATE` is returned and it remains hidden.
+- Given a published event, when the organizer unpublishes it, then it becomes a
+  draft and is hidden from the public list.
+
+**S05 — Attendee finds events**
+
+- Searching for `JAZZ` matches the event titled Abuja Jazz Night regardless of
+  letter case.
+- Filtering by `lagos` returns only events in Lagos regardless of letter case.
+- A maximum price keeps only events whose cheapest tier is within the limit;
+  events without tiers are excluded from this filter. The Build 2 function name
+  is `maxPriceCents`, and its value is a whole number of kobo in this project.
+- Sorting by date puts earlier calendar days first; events on the same day are
+  ordered by title, then id.
+- An event at 5 PM on 5 December is included when filtering through
+  `2026-12-05`.
+- A malformed date, fractional price limit, or unknown sort option returns
+  `VALIDATION`.
+- Sorting by availability puts the event with the most seats left first, and
+  filtering to only available events leaves sold-out events out.
+- Filtering and sorting return new lists without changing their input list.
+
+**S06 — Attendee books tickets**
+
+- Given a published event with 3 seats left, when the attendee books 2, then a
+  pending booking is created, the total uses whole kobo, and 1 seat remains.
+- Given 1 seat left, when the attendee books 2, then `SOLD_OUT` is returned and
+  no booking or inventory is changed.
+- Given a quantity of 0, a negative number, a fraction, or more than 10, when
+  the attendee books, then `VALIDATION` is returned.
+
+**S16 — Team runs tests**
+
+- Given the project, when a team member runs `npm test`, then all tests run and
+  the command exits unsuccessfully if any test fails. CI on every push is added
+  in Build 9.
+
+## Definition of done
+
+- Each domain behavior criterion for the current build has an automated test,
+  including relevant edge cases; the `npm test` workflow itself is run as a
+  project check.
+- Stories are connected to the API and screen in the later Builds where those
+  surfaces are delivered.
+- Important AI prompts and corrections are recorded in `docs/ai-log.md`.
+- Work is reviewed and merged through a pull request.
