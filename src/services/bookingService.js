@@ -40,6 +40,10 @@ export async function createBooking(repository, userId, details) {
     quantity: details.quantity,
   });
   booking.userId = attendeeId;
+  if (typeof repository.ensureUser === "function") await repository.ensureUser(attendeeId);
+  if (typeof repository.reserveBooking === "function") {
+    return repository.reserveBooking(booking);
+  }
   await repository.saveTier(store.tiers.get(booking.tierId));
   return repository.saveBooking(booking);
 }
@@ -82,6 +86,9 @@ export async function cancelBooking(repository, userId, reference) {
 
   const store = await loadDomainStore(repository);
   const cancelled = cancelDomainBooking(store, booking.id);
+  if (typeof repository.cancelReservedBooking === "function") {
+    return repository.cancelReservedBooking(cancelled);
+  }
   await repository.saveTier(store.tiers.get(cancelled.tierId));
   return repository.saveBooking(cancelled);
 }

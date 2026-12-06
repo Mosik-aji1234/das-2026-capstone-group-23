@@ -1,0 +1,228 @@
+import { DomainError } from "../domain/errors.js";
+import { openDatabase } from "../db/connection.js";
+
+// Convert a database event row to the event shape expected by the domain rules.
+function eventRecord(row, tierIds = []) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    organizerId: row.organizer_id,
+    title: row.title,
+    city: row.city,
+    venue: row.venue,
+    date: row.date,
+    status: row.status,
+    tierIds,
+  };
+}
+
+// Convert a database tier row to the domain tier shape.
+function tierRecord(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    eventId: row.event_id,
+    name: row.name,
+    priceKobo: row.price_kobo,
+    capacity: row.capacity,
+    sold: row.sold,
+  };
+}
+
+// Convert a database booking row to the domain booking shape.
+function bookingRecord(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    reference: row.reference,
+    eventId: row.event_id,
+    tierId: row.tier_id,
+    userId: row.user_id,
+    attendeeName: row.attendee_name,
+    quantity: row.quantity,
+    totalKobo: row.total_kobo,
+    status: row.status,
+    ...(row.payment_transaction_id
+      ? { paymentTransactionId: row.payment_transaction_id }
+      : {}),
+  };
+}
+
+// A SQLite-backed repository implementing the same read and save operations as memory.js.
+export class SqliteRepository {
+  constructor(databasePath) {
+    this.database = openDatabase(databasePath);
+  }
+
+  // Create a lightweight user record for the temporary x-user-id identity.
+  async ensureUser(id) {
+    this.database.prepare("INSERT OR IGNORE INTO users (id) VALUES (?)").run(id);
+    return id;
+  }
+
+  // Find an event by id and include its tier id list.
+  async getEvent(id) {
+    const row = this.database.prepare("SELECT * FROM events WHERE id = ?").get(id);
+    if (!row) return null;
+    const tiers = this.database.prepare("SELECT id FROM ticket_tiers WHERE event_id = ?").all(id);
+    return eventRecord(row, tiers.map((tier) => tier.id));
+  }
+
+  // Return all event records for domain searches and snapshots.
+  async listEvents() {
+    const rows = this.database.prepare("SELECT * FROM events ORDER BY rowid").all();
+    const tiers = this.database.prepare("SELECT id, event_id FROM ticket_tiers ORDER BY rowid").all();
+    const idsByEvent = new Map();
+    for (const tier of tiers) {
+      if (!idsByEvent.has(tier.event_id)) idsByEvent.set(tier.event_id, []);
+      idsByEvent.get(tier.event_id).push(tier.id);
+    }
+    return rows.map((row) => eventRecord(row, idsByEvent.get(row.id) ?? []));
+  }
+
+  // Insert or update an event using placeholders for every value.
+  async saveEvent(event) {
+    if (typeof event.organizerId !== "string") {
+      throw new DomainError("VALIDATION", "A saved event needs an organizer id.");
+    }
+    await this.ensureUser(event.organizerId);
+    this.database.prepare(`
+      INSERT INTO events (id, organizer_id, title, city, venue, date, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        organizer_id = excluded.organizer_id, title = excluded.title,
+        city = excluded.city, venue = excluded.venue,
+        date = excluded.date, status = excluded.status
+    `).run(event.id, event.organizerId, event.title, event.city, event.venue, event.date, event.status);
+    return this.getEvent(event.id);
+  }
+
+  // Find a ticket tier by id.
+  async getTier(id) {
+    return tierRecord(this.database.prepare("SELECT * FROM ticket_tiers WHERE id = ?").get(id));
+  }
+
+  // Return all ticket tiers.
+  async listTiers() {
+    return this.database.prepare("SELECT * FROM ticket_tiers ORDER BY rowid")
+      .all().map(tierRecord);
+  }
+
+  // Insert or update a tier with its whole-kobo price and inventory values.
+  async saveTier(tier) {
+    this.database.prepare(`
+      INSERT INTO ticket_tiers (id, event_id, name, price_kobo, capacity, sold)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        event_id = excluded.event_id, name = excluded.name,
+        price_kobo = excluded.price_kobo, capacity = excluded.capacity,
+        sold = excluded.sold
+    `).run(tier.id, tier.eventId, tier.name, tier.priceKobo, tier.capacity, tier.sold);
+    return this.getTier(tier.id);
+  }
+
+  // Find a booking by its id.
+  async getBooking(id) {
+    return bookingRecord(this.database.prepare("SELECT * FROM bookings WHERE id = ?").get(id));
+  }
+
+  // Find a booking by its public reference.
+  async getBookingByReference(reference) {
+    return bookingRecord(
+      this.database.prepare("SELECT * FROM bookings WHERE reference = ?").get(reference),
+    );
+  }
+
+  // Return all persisted bookings.
+  async listBookings() {
+    return this.database.prepare("SELECT * FROM bookings ORDER BY rowid")
+      .all().map(bookingRecord);
+  }
+
+  // Insert or update a booking while preserving its unique public reference.
+  async saveBooking(booking) {
+    this.database.prepare(`
+      INSERT INTO bookings (
+        id, reference, event_id, tier_id, user_id, attendee_name,
+        quantity, total_kobo, status, payment_transaction_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        reference = excluded.reference, event_id = excluded.event_id,
+        tier_id = excluded.tier_id, user_id = excluded.user_id,
+        attendee_name = excluded.attendee_name, quantity = excluded.quantity,
+        total_kobo = excluded.total_kobo, status = excluded.status,
+        payment_transaction_id = excluded.payment_transaction_id
+    `).run(
+      booking.id, booking.reference, booking.eventId, booking.tierId, booking.userId,
+      booking.attendeeName, booking.quantity, booking.totalKobo, booking.status,
+      booking.paymentTransactionId ?? null,
+    );
+    return this.getBooking(booking.id);
+  }
+
+  // Atomically reserve seats and create their booking in one SQLite transaction.
+  async reserveBooking(booking) {
+    this.database.exec("BEGIN IMMEDIATE");
+    try {
+      const result = this.database.prepare(`
+        UPDATE ticket_tiers
+        SET sold = sold + ?
+        WHERE id = ? AND sold + ? <= capacity
+      `).run(booking.quantity, booking.tierId, booking.quantity);
+      if (result.changes !== 1) {
+        throw new DomainError("SOLD_OUT", "There are not enough seats left.");
+      }
+
+      this.database.prepare(`
+        INSERT INTO bookings (
+          id, reference, event_id, tier_id, user_id, attendee_name,
+          quantity, total_kobo, status, payment_transaction_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        booking.id, booking.reference, booking.eventId, booking.tierId, booking.userId,
+        booking.attendeeName, booking.quantity, booking.totalKobo, booking.status, null,
+      );
+      this.database.exec("COMMIT");
+      return this.getBooking(booking.id);
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  // Release seats and cancel the booking together so partial updates cannot persist.
+  async cancelReservedBooking(booking) {
+    this.database.exec("BEGIN IMMEDIATE");
+    try {
+      const released = this.database.prepare(`
+        UPDATE ticket_tiers SET sold = sold - ?
+        WHERE id = ? AND sold >= ?
+      `).run(booking.quantity, booking.tierId, booking.quantity);
+      const cancelled = this.database.prepare(`
+        UPDATE bookings SET status = 'cancelled'
+        WHERE id = ? AND status = 'pending'
+      `).run(booking.id);
+      if (released.changes !== 1 || cancelled.changes !== 1) {
+        throw new DomainError("CONFLICT", "The booking or its reserved seats changed.");
+      }
+      this.database.exec("COMMIT");
+      return this.getBooking(booking.id);
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  // Return a consistent view of records needed to rebuild the in-memory domain model.
+  async getSnapshot() {
+    const [events, tiers, bookings] = await Promise.all([
+      this.listEvents(), this.listTiers(), this.listBookings(),
+    ]);
+    return { events, tiers, bookings };
+  }
+
+  // Close the database connection when the server or script is finished.
+  close() {
+    this.database.close();
+  }
+}

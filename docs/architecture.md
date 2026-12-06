@@ -19,8 +19,11 @@ flowchart TD
 - **Repositories** read and write data; they may not decide business policy or call routes.
 - **External service adapters** wrap services such as the mock payment gateway; they may not decide booking state transitions.
 
-Build 4 provides routes, services, a mock payment adapter, and an in-memory
-repository. Build 5 replaces in-memory storage with SQLite.
+Build 4 provides routes, services, and a mock payment adapter. Build 5 adds a
+SQLite repository with the same read and save operations as the in-memory
+repository, plus atomic booking and cancellation operations. The conditional
+inventory update and booking insert run in one database transaction, so
+simultaneous requests cannot reserve the same final seat.
 
 ## Data model
 

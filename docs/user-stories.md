@@ -163,3 +163,23 @@ S06 apply here through HTTP as well; S07 criteria are listed in `docs/build-4.md
 - Success and error responses are JSON; errors use
   `{"error":{"code":"...","message":"..."}}` and never include a stack trace.
 - API-level tests start the real HTTP server and cover the main stories.
+
+## Build 5: SQLite and the overselling fix
+
+SQLite keeps event, ticket, and booking records after the server restarts.
+The attendee story adds reliable last-seat sales under concurrent booking
+requests.
+
+| ID | Role | What they do in this phase | What they achieve |
+|---|---|---|---|
+| S08 | Attendee | Tries to book the last seat while 49 other attendees try at the same time. | Exactly one booking succeeds, the other requests get `SOLD_OUT`, and inventory never exceeds capacity. |
+| S08 support | Visitor | Opens public event search after the server restarts. | Previously published events and their available seats remain visible. |
+
+### Build 5 definition of done
+
+- `npm run oversell` shows the old in-memory race and the SQLite result.
+- `npm test` proves 50 simultaneous requests yield one successful last-seat
+  booking, 49 `SOLD_OUT` errors, and persistent saved data after reopening the
+  database.
+- `npm run seed` adds one sample published event, and running it again does
+  not duplicate it.

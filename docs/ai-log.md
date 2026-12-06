@@ -62,3 +62,23 @@
   name for compatibility and treat its value as whole kobo. I added an API
   assertion that a sold-out request does not change inventory. `npm test`
   passes all 39 tests.
+
+## Build 5: SQLite and the overselling fix
+**Name:** Moses Ajayi
+- **What I asked:** Replace the server's in-memory persistence with SQLite,
+  reproduce the last-seat race with 50 simultaneous bookings, fix it with an
+  atomic database reservation, and document the Build 5 user outcome.
+- **What came back:** A built-in `node:sqlite` connection and constrained
+  schema, a SQLite repository behind the existing services, a one-time sample
+  seed command, an overselling comparison script, a 50-request regression and
+  persistence test, and role-based Build 5 stories.
+- **What was wrong with it (or "nothing"), and what I changed:** The initial
+  race reproduction showed 50 successful bookings against one seat while the
+  stale in-memory inventory recorded one seat sold. The SQLite path now updates
+  capacity conditionally and inserts the booking in one transaction; the
+  cancellation path also releases seats and changes booking status together.
+  The API creates temporary user rows because the new schema enforces user
+  foreign keys before Build 7 accounts exist. On Node 22.13, `node:sqlite` is
+  available without the experimental flag but is still marked experimental by
+  Node. The full suite passes 41 tests, and the final demo reports 50/1 before
+  the fix and 1/1 after it.

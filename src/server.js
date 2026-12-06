@@ -3,15 +3,19 @@ import { resolve } from "node:path";
 import { createApp } from "./http/app.js";
 import { createApiRouter } from "./http/routes.js";
 import { loadConfig } from "./config.js";
-import { MemoryRepository } from "./repositories/memory.js";
+import { SqliteRepository } from "./repositories/sqlite.js";
 import { charge } from "./lib/mockPaymentGateway.js";
 
-// Assemble the API with replaceable in-memory storage and mock payments.
+// Assemble the API with replaceable storage and mock payments.
 export function createApplication(dependencies = {}) {
-  const repository = dependencies.repository ?? new MemoryRepository();
+  const repository = dependencies.repository ?? new SqliteRepository();
   const paymentGateway = dependencies.paymentGateway ?? { charge };
   const router = createApiRouter({ repository, paymentGateway });
-  return createApp({ router, publicDir: dependencies.publicDir });
+  const server = createApp({ router, publicDir: dependencies.publicDir });
+  if (typeof repository.close === "function") {
+    server.once("close", () => repository.close());
+  }
+  return server;
 }
 
 // Start the server using validated configuration and the default dependencies.

@@ -236,7 +236,7 @@ test("API covers ownership, draft hiding, validation, unpaid cancellation, and u
 });
 
 test("API uses the standard JSON 404 shape for unknown routes", async (t) => {
-  const port = await startApi(t);
+  const port = await startApi(t, { repository: new MemoryRepository() });
   const response = await request(port, "GET", "/api/missing");
   assertApiError(response, 404, "NOT_FOUND");
 });
