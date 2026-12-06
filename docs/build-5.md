@@ -80,3 +80,20 @@ List every file you changed and anything you were unsure about.
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
 
 [All milestones](milestones.md) · [Build 4](build-4.md) · [Build 6](build-6.md)
+
+## Run and review Build 5
+
+From the project folder, run `npm run seed` once to add a sample event, then
+run `npm start`. SQLite writes to `data/events.sqlite`; that local database is
+ignored by Git. Stop and restart the server to confirm the saved events and
+bookings remain available. `npm run oversell` runs the 50-attendee comparison,
+and `npm test` runs the overselling regression test and all earlier checks.
+
+The demo on the original in-memory repository produced **50 successful
+bookings** for one seat (while its stale inventory snapshot recorded one seat
+sold). With the SQLite conditional update, the same 50 attempts produce **1
+successful booking, 49 `SOLD_OUT` results, and one seat sold**.
+
+A JavaScript lock variable protects only callers that share that one process;
+another process would not see it. Checking available seats and updating them as
+separate steps leaves a gap where multiple requests can all pass the check.
