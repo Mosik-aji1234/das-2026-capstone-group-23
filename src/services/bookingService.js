@@ -5,6 +5,7 @@ import {
 import { assertTransition } from "../domain/bookingStateMachine.js";
 import { calculateRefund } from "../domain/refundPolicy.js";
 import { systemClock } from "../lib/clock.js";
+import { signTicketToken } from "../lib/ticketToken.js";
 import { offerFreedSeatToWaitlist } from "./waitlistService.js";
 import { loadDomainStore } from "./domainStore.js";
 
@@ -126,7 +127,7 @@ export async function cancelBooking(repository, paymentGateway, userId, referenc
 }
 
 // Return booking summaries for one attendee, with event and ticket labels.
-export async function listBookingsForUser(repository, userId) {
+export async function listBookingsForUser(repository, userId, ticketSecret, clock = systemClock) {
   const bookings = await repository.listBookings();
   const events = new Map((await repository.listEvents()).map((event) => [event.id, event]));
   const tiers = new Map((await repository.listTiers()).map((tier) => [tier.id, tier]));
@@ -134,6 +135,9 @@ export async function listBookingsForUser(repository, userId) {
     ...booking,
     eventTitle: events.get(booking.eventId)?.title ?? "Event no longer available",
     tierName: tiers.get(booking.tierId)?.name ?? "Ticket",
+    ...(booking.status === "paid"
+      ? { ticketCode: signTicketToken(booking.reference, ticketSecret, clock.now().getTime()) }
+      : {}),
   }));
 }
 

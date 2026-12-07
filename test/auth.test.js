@@ -11,10 +11,11 @@ import { SqliteRepository } from "../src/repositories/sqlite.js";
 import { signToken } from "../src/lib/token.js";
 
 const TEST_SECRET = "build-7-auth-tests-secret-value-at-least-32-bytes";
+const TEST_TICKET_SECRET = "build-9-auth-test-ticket-secret-at-least-32-bytes";
 
 // Start the real auth API on an unused port and close its server after the test.
 async function startApi(t, repository = new MemoryRepository()) {
-  const server = createApplication({ repository, tokenSecret: TEST_SECRET });
+  const server = createApplication({ repository, tokenSecret: TEST_SECRET, ticketTokenSecret: TEST_TICKET_SECRET });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -138,7 +139,7 @@ test("server rejects a valid attendee token on an organizer-only route", async (
 
 // Run a server with the supplied repository on an unused port.
 async function launchApi(repository) {
-  const server = createApplication({ repository, tokenSecret: TEST_SECRET });
+  const server = createApplication({ repository, tokenSecret: TEST_SECRET, ticketTokenSecret: TEST_TICKET_SECRET });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);

@@ -93,6 +93,16 @@ export class MemoryRepository {
     return bookingId ? this.getBooking(bookingId) : null;
   }
 
+  // Admit one paid ticket; a second concurrent call sees the changed status.
+  async checkInBooking(reference, eventId, checkedInAt) {
+    const bookingId = this.#bookingReferences.get(reference);
+    const booking = bookingId ? this.#bookings.get(bookingId) : null;
+    if (!booking || booking.eventId !== eventId || booking.status !== "paid" || booking.checkedInAt) return 0;
+    booking.status = "checked_in";
+    booking.checkedInAt = checkedInAt;
+    return 1;
+  }
+
   // Return copies of all saved bookings.
   async listBookings() {
     return [...this.#bookings.values()].map(copy);

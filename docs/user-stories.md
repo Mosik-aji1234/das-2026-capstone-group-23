@@ -251,3 +251,29 @@ events and see sold-out tiers with a waitlist option.
   offers waitlist signup for sold-out tiers, and My Tickets shows timed offers.
 - [The debugging exercise write-up](debugging-exercise.md) records the
   reproduction, root cause, fix, and regression check.
+
+## Build 9: QR check-in and demo security
+
+An attendee's paid ticket displays a signed QR code. Event staff can scan the
+code or paste it into the check-in page. The database records the first scan,
+and the app rejects tickets for a different event, invalid or cancelled
+tickets, and duplicate scans.
+
+| ID | Role | What they do in this phase | What they achieve |
+|---|---|---|---|
+| S07 | Attendee | Opens My Tickets after paying. | Sees a QR code signed for their booking; it contains no name or email. |
+| S14 | Staff | Selects an event and scans or pastes an attendee's QR code. | Admits a paid ticket for that event and records the check-in time. |
+| S15 | Staff | Scans an edited, wrong-event, cancelled, refunded, or already-used code. | Gets a clear rejection; a duplicate shows when the first scan succeeded. |
+| S15 concurrency | Staff | Two staff members scan one paid ticket at the same time. | Exactly one scan is admitted; the other receives the first scan time. |
+| S05 | Visitor | Browses published event listings. | Continues to discover events without signing in. |
+| S16 | Team | Pushes a branch or opens a pull request. | Sees the automated Node 22 test result before merging. |
+
+### Build 9 definition of done
+
+- A published event can be booked and paid for, its QR appears in My Tickets,
+  and staff can check it in once through the browser.
+- Tests cover forged, duplicate, cancelled, wrong-role, and simultaneous
+  scans, and `npm test` passes.
+- GitHub Actions runs `npm test` on pushes and pull requests.
+- The Build 9 AI log includes a concrete implementation mistake and correction
+  for the capstone demo.

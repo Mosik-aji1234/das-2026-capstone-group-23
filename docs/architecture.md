@@ -66,6 +66,7 @@ erDiagram
         integer quantity
         integer total_kobo
         string status
+        string checked_in_at
     }
 ```
 

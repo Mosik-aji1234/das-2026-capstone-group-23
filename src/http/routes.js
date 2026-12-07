@@ -21,6 +21,9 @@ import {
 } from "../services/bookingService.js";
 import { joinWaitlist, acceptWaitlistOffer } from "../services/waitlistService.js";
 import { systemClock } from "../lib/clock.js";
+import { requireTicketTokenSecret } from "../lib/ticketToken.js";
+import { createRateLimiter } from "../lib/rateLimit.js";
+import { checkInTicket } from "../services/checkinService.js";
 import { requireTokenSecret } from "../lib/token.js";
 
 // Convert URL query parameters into the domain search criteria.
@@ -50,7 +53,9 @@ function searchCriteria(url) {
 }
 
 // Build authenticated API routes around the repository and mock payment gateway.
-export function createApiRouter({ repository, paymentGateway, tokenSecret, clock = systemClock } = {}) {
+export function createApiRouter({
+  repository, paymentGateway, tokenSecret, ticketTokenSecret, clock = systemClock,
+} = {}) {
   if (!repository || typeof repository.getSnapshot !== "function"
     || typeof repository.saveEvent !== "function"
     || typeof repository.saveTier !== "function"
@@ -62,8 +67,11 @@ export function createApiRouter({ repository, paymentGateway, tokenSecret, clock
     throw new DomainError("VALIDATION", "The API needs a repository, account store, and payment gateway.");
   }
   const secret = requireTokenSecret(tokenSecret);
+  const ticketSecret = requireTicketTokenSecret(ticketTokenSecret, secret);
+  const loginLimiter = createRateLimiter({ limit: 8, windowMs: 15 * 60 * 1000 });
+  const checkinLimiter = createRateLimiter({ limit: 60, windowMs: 60 * 1000 });
   const router = createDefaultRouter();
-  registerAuthRoutes(router, { repository, tokenSecret: secret });
+  registerAuthRoutes(router, { repository, tokenSecret: secret, loginLimiter });
 
   router.add("POST", "/api/events", async ({ body, request }) => {
     const user = requireRole(await requireUser(request, repository, secret), "organizer");
@@ -107,7 +115,10 @@ export function createApiRouter({ repository, paymentGateway, tokenSecret, clock
 
   router.add("GET", "/api/bookings", async ({ request }) => {
     const user = requireRole(await requireUser(request, repository, secret), "attendee");
-    return { status: 200, body: { bookings: await listBookingsForUser(repository, user.id) } };
+    return {
+      status: 200,
+      body: { bookings: await listBookingsForUser(repository, user.id, ticketSecret, clock) },
+    };
   });
 
   router.add("GET", "/api/bookings/:reference", async ({ params, request }) => {
@@ -149,6 +160,25 @@ export function createApiRouter({ repository, paymentGateway, tokenSecret, clock
   router.add("POST", "/api/waitlist/:id/accept", async ({ params, request }) => {
     const user = requireRole(await requireUser(request, repository, secret), "attendee");
     return { status: 201, body: { booking: await acceptWaitlistOffer(repository, user, params.id, clock) } };
+  });
+
+  router.add("POST", "/api/checkin", async ({ body, request }) => {
+    checkinLimiter(request);
+    requireRole(await requireUser(request, repository, secret), "staff");
+    const result = await checkInTicket(repository, body?.code, body?.eventId, ticketSecret, clock);
+    if (result.status === "duplicate") {
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: "DUPLICATE_SCAN",
+            message: "This ticket was already checked in at " + result.checkedInAt + ".",
+            checkedInAt: result.checkedInAt,
+          },
+        },
+      };
+    }
+    return { status: 200, body: result };
   });
 
   return router;

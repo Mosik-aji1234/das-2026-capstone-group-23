@@ -67,7 +67,11 @@ test("SQLite reservation allows one of fifty attendees to buy the last ticket", 
 
 // Open the real API on an unused local port.
 async function startApi(repository) {
-  const server = createApplication({ repository, tokenSecret: "build-7-oversell-test-secret-at-least-32-bytes" });
+  const server = createApplication({
+    repository,
+    tokenSecret: "build-7-oversell-test-secret-at-least-32-bytes",
+    ticketTokenSecret: "build-9-oversell-ticket-secret-at-least-32-bytes",
+  });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);

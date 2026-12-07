@@ -115,6 +115,11 @@ export async function acceptWaitlistOffer(id) {
   return request("/api/waitlist/" + encodeURIComponent(id) + "/accept", { method: "POST" });
 }
 
+// Ask staff check-in to verify and atomically admit a signed ticket code.
+export async function checkInTicket(eventId, code) {
+  return request("/api/checkin", { method: "POST", body: { eventId, code } });
+}
+
 // Return only the current attendee's booking list.
 export async function listMyBookings() {
   return request("/api/bookings");

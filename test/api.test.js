@@ -5,6 +5,7 @@ import { createApplication } from "../src/server.js";
 import { MemoryRepository } from "../src/repositories/memory.js";
 
 const TEST_SECRET = "build-7-test-secret-value-at-least-32-bytes";
+const TEST_TICKET_SECRET = "build-9-ticket-test-secret-at-least-32-bytes";
 
 // Start the real API on a free port and close it when the test completes.
 async function startApi(t, options = {}) {
@@ -12,6 +13,7 @@ async function startApi(t, options = {}) {
     repository: options.repository ?? new MemoryRepository(),
     paymentGateway: options.paymentGateway,
     tokenSecret: options.tokenSecret ?? TEST_SECRET,
+    ticketTokenSecret: options.ticketTokenSecret ?? TEST_TICKET_SECRET,
     clock: options.clock,
   });
   await new Promise((resolve, reject) => {

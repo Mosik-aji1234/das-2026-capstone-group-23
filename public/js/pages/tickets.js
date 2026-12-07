@@ -10,6 +10,7 @@ import {
 import { renderAccountNavigation } from "../navigation.js";
 import { getSessionUser } from "../session.js";
 import { el, formatMoney } from "../ui.js";
+import { renderQrCode } from "../qr.js";
 
 const statusNode = document.querySelector("#tickets-status");
 const ticketList = document.querySelector("#ticket-list");
@@ -79,6 +80,18 @@ function renderBooking(booking) {
   ]);
   const status = el("span", { className: "status-pill status-" + booking.status }, booking.status);
   const actions = el("div", { className: "booking-actions" }, [status]);
+  if (booking.status === "paid" && booking.ticketCode) {
+    const canvas = el("canvas", { className: "ticket-qr" });
+    try {
+      renderQrCode(canvas, booking.ticketCode);
+      details.append(el("div", { className: "ticket-qr-panel" }, [
+        el("span", {}, "Show this code at the event entrance"),
+        canvas,
+      ]));
+    } catch {
+      details.append(el("p", { className: "payment-message error" }, "The ticket code could not be displayed."));
+    }
+  }
 
   if (booking.status === "pending") actions.append(renderPaymentForm(booking));
   if (booking.status === "pending" || booking.status === "paid") {
