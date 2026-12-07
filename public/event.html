@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Event details and ticket booking.">
+    <title>Event details · Ticketly</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/event.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ticketly home"><span class="brand-mark" aria-hidden="true">T</span> ticketly</a>
+      <nav aria-label="Main navigation"><a class="nav-link" href="/">Discover events</a></nav>
+      <span class="demo-tag">COURSE DEMO</span>
+    </header>
+
+    <main class="page-shell event-page">
+      <a class="back-link" href="/">← Back to all events</a>
+      <div id="event-content" aria-busy="true"></div>
+      <p id="event-error" class="empty-state" role="alert" hidden></p>
+      <aside class="demo-note"><span aria-hidden="true">✳</span><p><strong>Demo checkout</strong> Ticket holds and card outcomes are simulated. Please do not enter real payment details.</p></aside>
+    </main>
+
+    <footer class="site-footer"><span>ticketly <span aria-hidden="true">·</span> Find your next thing.</span><span>Made for the moments in between.</span></footer>
+  </body>
+</html>

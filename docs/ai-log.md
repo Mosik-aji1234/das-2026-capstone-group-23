@@ -82,3 +82,18 @@
   available without the experimental flag but is still marked experimental by
   Node. The full suite passes 41 tests, and the final demo reports 50/1 before
   the fix and 1/1 after it.
+
+## Build 6: Frontend on mock data
+**Name:** Moses Ajayi
+- **What I asked:** Build a plain HTML, CSS, and browser JavaScript website to
+  browse and filter events, view ticket tiers, hold tickets during checkout,
+  and simulate successful or declined payment. Document the outcomes by role.
+- **What came back:** A responsive discovery page, an event and ticket page,
+  reusable DOM and money-formatting helpers, a mock data access layer, a
+  ten-minute checkout countdown, and retryable mock payment outcomes.
+- **What was wrong with it (or "nothing"), and what I changed:** The prompt
+  called prices cents, but this project stores money as whole kobo, so the UI
+  keeps all price values in kobo and formats them as Naira in one helper. The
+  UI uses a mock four-digit code: `4000` declines and `4242` succeeds; it never
+  sends payment details to a server. Build 6 deliberately uses local sample
+  data, so bookings reset when the page reloads and are not stored in SQLite.

@@ -3,13 +3,80 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing and Booking</title>
+    <meta name="description" content="Browse upcoming events and reserve tickets.">
+    <title>Discover events · Ticketly</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/home.js"></script>
   </head>
   <body>
-    <main>
-      <h1>Event Ticketing and Booking</h1>
-      <p>The Build 3 server is running and can serve public files.</p>
-      <p>Health check: <a href="/health">/health</a></p>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ticketly home"><span class="brand-mark" aria-hidden="true">T</span> ticketly</a>
+      <nav aria-label="Main navigation"><a class="nav-link active" href="/">Discover events</a></nav>
+      <span class="demo-tag">COURSE DEMO</span>
+    </header>
+
+    <main class="page-shell">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">MAKE ROOM FOR A GOOD TIME</p>
+          <h1 id="hero-title">Find your<br><span>next thing.</span></h1>
+          <p class="hero-text">Good music, bright ideas, and people worth meeting. Find a plan that feels like you.</p>
+        </div>
+        <div class="hero-stamp" aria-hidden="true"><span>LIVE</span><strong>LOCAL</strong><span>LOVE IT</span></div>
+      </section>
+
+      <section class="discovery" aria-labelledby="events-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">YOUR CITY, YOUR PLANS</p><h2 id="events-title">Discover events</h2></div>
+          <p id="result-count" class="result-count" aria-live="polite"></p>
+        </div>
+
+        <form id="filters" class="filter-panel">
+          <div class="field search-field">
+            <label for="search">Search events</label>
+            <input id="search" name="q" type="search" placeholder="Try “jazz” or a venue">
+          </div>
+          <div class="field">
+            <label for="city">City</label>
+            <select id="city" name="city"><option value="">All cities</option></select>
+          </div>
+          <div class="field price-field">
+            <label for="max-price">Max price (₦)</label>
+            <input id="max-price" name="maxPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="Any price">
+          </div>
+          <div class="field sort-field">
+            <label for="sort">Sort by</label>
+            <select id="sort" name="sortBy">
+              <option value="date">Soonest</option>
+              <option value="price">Lowest price</option>
+              <option value="availability">Most tickets</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="from-date">From date</label>
+            <input id="from-date" name="from" type="date">
+          </div>
+          <div class="field">
+            <label for="to-date">To date</label>
+            <input id="to-date" name="to" type="date">
+          </div>
+          <label class="availability-filter" for="only-available">
+            <input id="only-available" name="onlyAvailable" type="checkbox">
+            Tickets available
+          </label>
+          <div class="filter-actions">
+            <button class="button button-primary" type="submit">Find events <span aria-hidden="true">↗</span></button>
+            <button class="button button-text" id="clear-filters" type="reset">Clear</button>
+          </div>
+        </form>
+
+        <div id="event-list" class="event-grid" aria-live="polite" aria-busy="true"></div>
+        <p id="empty-state" class="empty-state" hidden>No events match those filters. Try changing your search.</p>
+      </section>
+
+      <aside class="demo-note"><span aria-hidden="true">✳</span><p><strong>A little heads up</strong> This is a course demo. Events and checkout are simulated; no real payment is taken.</p></aside>
     </main>
+
+    <footer class="site-footer"><span>ticketly <span aria-hidden="true">·</span> Find your next thing.</span><span>Made for the moments in between.</span></footer>
   </body>
 </html>

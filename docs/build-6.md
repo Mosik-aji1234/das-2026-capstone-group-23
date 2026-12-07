@@ -60,7 +60,7 @@ docs/api-examples.md before you write anything.
 4. public/js/pages/home.js and event.js, and public/css/styles.css.
 
 Rules:
-- Prices are whole cents. Format them in one function: 250000 shows as ₦2,500.
+- Prices are whole kobo. Format them in one function: 250000 shows as ₦2,500.
 - A quantity cannot go above 10 or above the seats left.
 - A sold-out tier is clearly marked and its button is disabled.
 - Checkout shows a countdown for how long the seats are held.
@@ -77,3 +77,10 @@ that you were unsure about.
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
 
 [All milestones](milestones.md) · [Build 5](build-5.md) · [Build 7](build-7.md)
+
+## Run Build 6
+
+From the project folder, run `npm start` and open `http://localhost:3000`.
+The website reads its sample event data from `public/js/mockData.js`; checkout
+and payment outcomes are simulated in the browser and reset when the page is
+reloaded. Use mock card code `4000` to see a decline and `4242` to approve.
