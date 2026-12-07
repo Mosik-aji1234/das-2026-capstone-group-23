@@ -130,6 +130,9 @@ npm start
 
 Open `http://localhost:3000`. Sign up as an organizer to create and publish an
 event, then use separate attendee accounts to book, join a sold-out waitlist,
-and accept offers from My Tickets. Run `npm test` to check the refund rules,
-expiry job, and FIFO handoff. Do not commit the secret; generating a new one
-after restarting the server signs out existing sessions.
+and accept offers from My Tickets. To restore the original Build 6 sample
+events in an existing database, run `npm run seed`; it adds missing samples
+without deleting or replacing existing events and can be run again safely. Run
+`npm test` to check the refund rules, expiry job, and FIFO handoff. Do not
+commit the secret; generating a new one after restarting the server signs out
+existing sessions.

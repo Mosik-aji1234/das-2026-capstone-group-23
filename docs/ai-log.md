@@ -126,11 +126,15 @@
 - **What came back:** An injected clock and pure refund policy, atomic SQLite
   cancellation and expiry operations, persisted waitlist offers, a scheduled
   maintenance job, refund preview and waitlist endpoints, countdown UI, and
-  regression tests for boundaries and handoffs.
+  regression tests for boundaries and handoffs. The seed script also restores
+  the four Build 6 browse examples to an existing SQLite database.
 - **What was wrong with it (or "nothing"), and what I changed:** Build 7 only
   cancelled pending bookings, so paid cancellation needed a separate
   `refunded` status and an atomic compare-and-set that releases inventory once.
   Existing databases also had a narrower booking status constraint; the
   connection now migrates those rows to the Build 8 schema. During review, a
   SQLite mapper and an async repository return shape were corrected before the
-  final test run. No external packages or secrets were added.
+  final test run. Build 7 had replaced the four Build 6 browser-only examples
+  with a one-event SQLite seed, so the seed script now adds the missing city
+  samples idempotently while preserving existing events. No external packages
+  or secrets were added.
