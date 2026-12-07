@@ -1,10 +1,11 @@
 import { DomainError } from "../domain/errors.js";
 import {
   bookTickets as bookDomainTickets,
-  cancelBooking as cancelDomainBooking,
-  findBookingByReference,
 } from "../domain/inventory.js";
 import { assertTransition } from "../domain/bookingStateMachine.js";
+import { calculateRefund } from "../domain/refundPolicy.js";
+import { systemClock } from "../lib/clock.js";
+import { offerFreedSeatToWaitlist } from "./waitlistService.js";
 import { loadDomainStore } from "./domainStore.js";
 
 // Require the temporary caller identity used until login arrives in Build 7.
@@ -26,7 +27,7 @@ async function requireOwnedBooking(repository, userId, reference) {
 }
 
 // Create a pending booking for the caller and save its updated ticket inventory.
-export async function createBooking(repository, userId, details) {
+export async function createBooking(repository, userId, details, clock = systemClock) {
   const attendeeId = requireUserId(userId);
   if (!details || typeof details !== "object" || Array.isArray(details)) {
     throw new DomainError("VALIDATION", "Booking details are required.");
@@ -40,6 +41,7 @@ export async function createBooking(repository, userId, details) {
     quantity: details.quantity,
   });
   booking.userId = attendeeId;
+  booking.createdAt = clock.now().toISOString();
   if (typeof repository.ensureUser === "function") await repository.ensureUser(attendeeId);
   if (typeof repository.reserveBooking === "function") {
     return repository.reserveBooking(booking);
@@ -59,6 +61,9 @@ export async function payBooking(repository, paymentGateway, userId, reference, 
   }
 
   const booking = await requireOwnedBooking(repository, attendeeId, reference);
+  if (booking.expiredAt) {
+    throw new DomainError("BOOKING_EXPIRED", "This unpaid booking has expired.");
+  }
   assertTransition(booking.status, "paid");
 
   const payment = await paymentGateway.charge({ decline: options.decline === true });
@@ -75,22 +80,49 @@ export async function payBooking(repository, paymentGateway, userId, reference, 
   return { booking, payment: { status: payment.status } };
 }
 
-// Cancel an unpaid booking, release its seats, and refuse paid-booking cancellation in this build.
-export async function cancelBooking(repository, userId, reference) {
+// Calculate a paid booking's refund without changing its status or inventory.
+export async function previewBookingRefund(repository, userId, reference, clock = systemClock) {
   const attendeeId = requireUserId(userId);
   const booking = await requireOwnedBooking(repository, attendeeId, reference);
-  assertTransition(booking.status, "cancelled");
-  if (booking.status !== "pending") {
-    throw new DomainError("INVALID_TRANSITION", "Only unpaid bookings can be cancelled in Build 4.");
-  }
+  if (booking.status !== "paid") return { refundKobo: 0, status: booking.status };
+  const event = await repository.getEvent(booking.eventId);
+  return {
+    refundKobo: calculateRefund({ amountKobo: booking.totalKobo, startsAt: event.date, now: clock.now() }),
+    status: booking.status,
+  };
+}
 
-  const store = await loadDomainStore(repository);
-  const cancelled = cancelDomainBooking(store, booking.id);
-  if (typeof repository.cancelReservedBooking === "function") {
-    return repository.cancelReservedBooking(cancelled);
+// Cancel a pending or paid booking once; paid cancellations use the refund policy.
+export async function cancelBooking(repository, paymentGateway, userId, reference, clock = systemClock) {
+  const attendeeId = requireUserId(userId);
+  const booking = await requireOwnedBooking(repository, attendeeId, reference);
+  if (booking.status === "pending") {
+    assertTransition(booking.status, "cancelled");
+    const result = await repository.cancelBookingAndRelease(booking.id, {
+      expectedStatus: "pending", status: "cancelled",
+    });
+    await offerFreedSeatToWaitlist(repository, result.tierId, clock);
+    return result.booking;
   }
-  await repository.saveTier(store.tiers.get(cancelled.tierId));
-  return repository.saveBooking(cancelled);
+  if (booking.status !== "paid") {
+    throw new DomainError("CONFLICT", "This booking has already been cancelled or refunded.");
+  }
+  assertTransition(booking.status, "refunded");
+  const event = await repository.getEvent(booking.eventId);
+  const refundKobo = calculateRefund({
+    amountKobo: booking.totalKobo,
+    startsAt: event.date,
+    now: clock.now(),
+  });
+  const result = await repository.cancelBookingAndRelease(booking.id, {
+    expectedStatus: "paid", status: "refunded", refundKobo,
+  });
+  const refund = await paymentGateway.refund({
+    transactionId: booking.paymentTransactionId,
+    amountKobo: refundKobo,
+  });
+  await offerFreedSeatToWaitlist(repository, result.tierId, clock);
+  return { ...result.booking, refundKobo, refundStatus: refund.status };
 }
 
 // Return booking summaries for one attendee, with event and ticket labels.

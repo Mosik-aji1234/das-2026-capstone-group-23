@@ -1,4 +1,4 @@
-import { cancelBooking, createBooking, getEvent, pay } from "../api.js";
+import { cancelBooking, createBooking, getEvent, joinWaitlist, pay } from "../api.js";
 import { el, formatEventDate, formatMoney } from "../ui.js";
 import { renderAccountNavigation } from "../navigation.js";
 
@@ -132,15 +132,37 @@ function renderTiers(event, container = document.querySelector(".tier-list")) {
       type: "submit",
       disabled: soldOut || holdActive || paymentComplete,
     }, soldOut ? "Sold out" : "Continue to checkout");
+    const waitlistButton = el("button", {
+      className: "button button-secondary",
+      type: "button",
+    }, "Join waitlist");
     const bookingForm = el("form", { className: "tier-bottom" }, [
       soldOut
-        ? el("span", { className: "sold-out-badge", role: "status" }, "Sold out")
+        ? waitlistButton
         : el("div", { className: "tier-quantity" }, [
           el("label", { htmlFor: quantityId }, "Tickets (max " + Math.min(10, tier.available) + ")"),
           quantity,
         ]),
       chooseButton,
     ]);
+    if (soldOut) {
+      waitlistButton.addEventListener("click", async () => {
+        waitlistButton.disabled = true;
+        try {
+          await joinWaitlist({ eventId: event.id, tierId: tier.id });
+          waitlistButton.textContent = "Joined waitlist";
+          waitlistButton.setAttribute("aria-label", "You have joined the waitlist");
+        } catch (error) {
+          if (error?.error?.code === "UNAUTHENTICATED") {
+            const next = window.location.pathname + window.location.search;
+            window.location.href = "/login.html?next=" + encodeURIComponent(next);
+            return;
+          }
+          waitlistButton.disabled = false;
+          waitlistButton.textContent = error?.error?.message ?? "Could not join waitlist";
+        }
+      });
+    }
     bookingForm.addEventListener("submit", async (submitEvent) => {
       submitEvent.preventDefault();
       bookingForm.nextElementSibling?.remove();

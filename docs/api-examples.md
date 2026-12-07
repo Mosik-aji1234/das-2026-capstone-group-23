@@ -79,3 +79,38 @@ curl -i http://localhost:3000/api/bookings \
 
 The attendee can only list or read their own bookings. An attempt to read
 another attendee's reference returns `NOT_FOUND`.
+
+## 5. Attendee previews a refund and cancels
+
+Preview first; the amount is returned in whole kobo. Confirm cancellation only
+after showing that amount to the attendee:
+
+```sh
+curl -i "http://localhost:3000/api/bookings/$BOOKING_REFERENCE/refund" \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+curl -i -X POST "http://localhost:3000/api/bookings/$BOOKING_REFERENCE/cancel" \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+The API applies the same policy during cancellation and releases the seats
+once. Repeating cancellation returns `CONFLICT`.
+
+## 6. Attendee joins a sold-out tier and accepts an offer
+
+```sh
+curl -i -X POST http://localhost:3000/api/waitlist \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN" \
+  -d "{\"eventId\":\"$EVENT_ID\",\"tierId\":\"$TIER_ID\"}"
+curl -i http://localhost:3000/api/waitlist/offers \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+When a seat is offered, copy its id as `OFFER_ID`. Offers hold the seat for five
+minutes; accepting creates a pending booking with the usual ten-minute payment
+hold:
+
+```sh
+curl -i -X POST "http://localhost:3000/api/waitlist/$OFFER_ID/accept" \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+```

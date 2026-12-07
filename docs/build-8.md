@@ -112,3 +112,24 @@ rule from this prompt that you were unsure about.
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
 
 [All milestones](milestones.md) · [Build 7](build-7.md) · [Build 9](build-9.md)
+
+## Run Build 8
+
+In PowerShell, create a random secret in the current terminal session and start
+the server. The scheduled job checks for expired holds and offers every 30
+seconds. The server stores events, bookings, and waitlist offers in SQLite.
+
+```powershell
+$secretBytes = New-Object byte[] 32
+$randomSource = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$randomSource.GetBytes($secretBytes)
+$env:AUTH_TOKEN_SECRET = [Convert]::ToBase64String($secretBytes)
+$randomSource.Dispose()
+npm start
+```
+
+Open `http://localhost:3000`. Sign up as an organizer to create and publish an
+event, then use separate attendee accounts to book, join a sold-out waitlist,
+and accept offers from My Tickets. Run `npm test` to check the refund rules,
+expiry job, and FIFO handoff. Do not commit the secret; generating a new one
+after restarting the server signs out existing sessions.

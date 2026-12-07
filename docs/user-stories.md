@@ -227,3 +227,27 @@ uses the real API for account, event, booking, and payment actions.
   another organizer's events.
 - `npm test` covers signup/login, bad and expired tokens, wrong-role requests,
   and private booking access.
+
+## Build 8: Refunds, waitlists, and expiry
+
+Attendees can cancel paid bookings with a refund based on time before the event,
+join the queue when a ticket tier sells out, accept a timed offer, and rely on
+expired unpaid holds to return seats. Visitors can still discover published
+events and see sold-out tiers with a waitlist option.
+
+| ID | Role | What they do in this phase | What they achieve |
+|---|---|---|---|
+| S09 | Attendee | Previews the refund and confirms cancellation of a paid booking. | Receives 100% at least 7 days before, 50% from 2 to under 7 days, and 0% under 2 days; seats are released once. |
+| S10 | Attendee | Leaves checkout unpaid or tries to pay after the hold expires. | The maintenance job cancels the old hold, returns its seats once, and rejects late payment with `BOOKING_EXPIRED`. |
+| S11 | Attendee | Joins a sold-out ticket tier's waitlist. | Joins at the end of the line once; available tiers reject the request. |
+| S12 | Attendee | Checks My Tickets and accepts a timed offer. | Sees the offer countdown and can claim its reserved seat; expiry passes that seat to the next person. |
+| S05 | Visitor | Opens an event whose ticket tier has sold out. | Sees that tickets are sold out and can sign in to join the waitlist. |
+
+### Build 8 definition of done
+
+- `npm test` covers the exact refund boundaries, repeat cancellation, FIFO
+  waitlists, offer expiry and handoff, and pending-hold expiry.
+- The attendee page previews the refund before confirmation, the event page
+  offers waitlist signup for sold-out tiers, and My Tickets shows timed offers.
+- [The debugging exercise write-up](debugging-exercise.md) records the
+  reproduction, root cause, fix, and regression check.
