@@ -17,7 +17,7 @@ role or contribution if useful.
 | Moses Ajayi | Lead (active) |
 | Abdulhamid Salisu  | Co-lead (active) |
 | Ezeh Collins Chibuike | Partially active |
-| Balikis Gbemi Balogun | inactive |
+| Balikis Gbemi Balogun | partially active |
 | Emmanuel Ezekulie | inactive |
 | Akinntayo Temiloluwa | inactive |
 | Akinola Stephen | inactive |
