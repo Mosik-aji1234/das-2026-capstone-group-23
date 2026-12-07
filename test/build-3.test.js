@@ -198,7 +198,8 @@ test("HEAD serves static headers without a response body", async (t) => {
   assert.equal(response.text, "");
 });
 
-test("public index page exists and includes the Build 3 server note", async () => {
+test("public index page loads the event discovery screen", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /Build 3 server is running/);
+  assert.match(html, /Discover events/);
+  assert.match(html, /\/js\/pages\/home\.js/);
 });

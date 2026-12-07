@@ -183,3 +183,22 @@ requests.
   database.
 - `npm run seed` adds one sample published event, and running it again does
   not duplicate it.
+
+## Build 6: Frontend on mock data
+
+The visitor can explore the event list. Attendees can filter events, choose
+available tickets, and complete a simulated checkout without a real payment.
+
+| ID | Role | What they do in this phase | What they achieve |
+|---|---|---|---|
+| S05 | Visitor / Attendee | Searches event names and venues, filters by city, date range, maximum price, and availability, and sorts the results. | Finds published events that fit their plans and budget. |
+| S06 | Attendee | Opens an event, chooses up to 10 tickets from a tier, and starts checkout. | Gets a pending booking and a ten-minute seat hold; sold-out tiers are marked and cannot be selected. |
+| S07 | Attendee | Enters a mock card code at checkout. | Confirms the booking on success, or sees a decline message and can retry before the hold expires. |
+
+### Build 6 definition of done
+
+- Visitors can browse, filter, and sort the mock event list.
+- Attendees can select tickets, see the checkout countdown, and complete a
+  mock payment.
+- Sold-out tiers cannot be booked; a declined mock payment leaves checkout
+  open for another attempt.
