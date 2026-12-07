@@ -17,7 +17,10 @@ import {
   getBookingForUser,
   listBookingsForUser,
   payBooking,
+  previewBookingRefund,
 } from "../services/bookingService.js";
+import { joinWaitlist, acceptWaitlistOffer } from "../services/waitlistService.js";
+import { systemClock } from "../lib/clock.js";
 import { requireTokenSecret } from "../lib/token.js";
 
 // Convert URL query parameters into the domain search criteria.
@@ -47,7 +50,7 @@ function searchCriteria(url) {
 }
 
 // Build authenticated API routes around the repository and mock payment gateway.
-export function createApiRouter({ repository, paymentGateway, tokenSecret } = {}) {
+export function createApiRouter({ repository, paymentGateway, tokenSecret, clock = systemClock } = {}) {
   if (!repository || typeof repository.getSnapshot !== "function"
     || typeof repository.saveEvent !== "function"
     || typeof repository.saveTier !== "function"
@@ -99,7 +102,7 @@ export function createApiRouter({ repository, paymentGateway, tokenSecret } = {}
 
   router.add("POST", "/api/bookings", async ({ body, request }) => {
     const user = requireRole(await requireUser(request, repository, secret), "attendee");
-    return { status: 201, body: { booking: await createBooking(repository, user.id, body) } };
+    return { status: 201, body: { booking: await createBooking(repository, user.id, body, clock) } };
   });
 
   router.add("GET", "/api/bookings", async ({ request }) => {
@@ -124,8 +127,28 @@ export function createApiRouter({ repository, paymentGateway, tokenSecret } = {}
     const user = requireRole(await requireUser(request, repository, secret), "attendee");
     return {
       status: 200,
-      body: { booking: await cancelBooking(repository, user.id, params.reference) },
+      body: { booking: await cancelBooking(repository, paymentGateway, user.id, params.reference, clock) },
     };
+  });
+
+  router.add("GET", "/api/bookings/:reference/refund", async ({ params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 200, body: await previewBookingRefund(repository, user.id, params.reference, clock) };
+  });
+
+  router.add("POST", "/api/waitlist", async ({ body, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 201, body: { entry: await joinWaitlist(repository, user, body, clock) } };
+  });
+
+  router.add("GET", "/api/waitlist/offers", async ({ request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 200, body: { offers: await repository.listWaitlistOffers(user.id) } };
+  });
+
+  router.add("POST", "/api/waitlist/:id/accept", async ({ params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 201, body: { booking: await acceptWaitlistOffer(repository, user, params.id, clock) } };
   });
 
   return router;

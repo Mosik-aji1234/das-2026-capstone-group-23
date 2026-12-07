@@ -95,6 +95,26 @@ export async function cancelBooking(reference) {
   });
 }
 
+// Preview an attendee's refund before their cancellation is confirmed.
+export async function previewRefund(reference) {
+  return request("/api/bookings/" + encodeURIComponent(reference) + "/refund");
+}
+
+// Join the queue for one sold-out ticket tier.
+export async function joinWaitlist(details) {
+  return request("/api/waitlist", { method: "POST", body: details });
+}
+
+// List active offers addressed to the signed-in attendee.
+export async function listWaitlistOffers() {
+  return request("/api/waitlist/offers");
+}
+
+// Accept a waitlist offer before its countdown reaches zero.
+export async function acceptWaitlistOffer(id) {
+  return request("/api/waitlist/" + encodeURIComponent(id) + "/accept", { method: "POST" });
+}
+
 // Return only the current attendee's booking list.
 export async function listMyBookings() {
   return request("/api/bookings");

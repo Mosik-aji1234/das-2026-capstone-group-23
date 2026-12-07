@@ -12,6 +12,7 @@ export class MemoryRepository {
   #bookings = new Map();
   #bookingReferences = new Map();
   #users = new Map();
+  #waitlistEntries = new Map();
 
   // Create an account in the in-memory repository for API tests.
   async createUser(user) {
@@ -115,6 +116,112 @@ export class MemoryRepository {
     this.#bookings.set(booking.id, copy(booking));
     this.#bookingReferences.set(booking.reference, booking.id);
     return copy(booking);
+  }
+
+  // Change a booking once and release its seats in the same in-memory operation.
+  async cancelBookingAndRelease(id, { expectedStatus, status, refundKobo = 0, expiredAt = null }) {
+    const booking = this.#bookings.get(id);
+    const tier = booking && this.#tiers.get(booking.tierId);
+    if (!booking || booking.status !== expectedStatus || !tier || tier.sold < booking.quantity) {
+      throw new DomainError("CONFLICT", "The booking or its reserved seats changed.");
+    }
+    booking.status = status;
+    if (status === "refunded") booking.refundKobo = refundKobo;
+    if (expiredAt) booking.expiredAt = expiredAt;
+    tier.sold -= booking.quantity;
+    return { booking: copy(booking), tierId: tier.id };
+  }
+
+  // Add a unique attendee to a sold-out tier's FIFO waitlist.
+  async joinWaitlistEntry(entry) {
+    const tier = this.#tiers.get(entry.tierId);
+    if (!tier) throw new DomainError("NOT_FOUND", "Ticket tier was not found.");
+    if (tier.sold < tier.capacity) throw new DomainError("NOT_SOLD_OUT", "This ticket tier still has seats.");
+    const existing = [...this.#waitlistEntries.values()].find((saved) =>
+      saved.tierId === entry.tierId && saved.userId === entry.userId
+      && ["waiting", "offered"].includes(saved.status));
+    if (existing) throw new DomainError("ALREADY_ON_WAITLIST", "You are already on this waitlist.");
+    this.#waitlistEntries.set(entry.id, copy(entry));
+    return copy(entry);
+  }
+
+  // Reserve one available seat for the first waiting attendee.
+  async offerNextWaitlistEntry(tierId, offeredAt, expiresAt) {
+    const tier = this.#tiers.get(tierId);
+    if (!tier || tier.sold >= tier.capacity) return null;
+    const entry = [...this.#waitlistEntries.values()].find((saved) =>
+      saved.tierId === tierId && saved.status === "waiting");
+    if (!entry) return null;
+    entry.status = "offered";
+    entry.offeredAt = offeredAt;
+    entry.expiresAt = expiresAt;
+    tier.sold += 1;
+    return copy(entry);
+  }
+
+  // Expire timed offers and release the seat held for each one.
+  async expireWaitlistOffers(now) {
+    const expiredTiers = [];
+    for (const entry of this.#waitlistEntries.values()) {
+      if (entry.status !== "offered" || entry.expiresAt > now) continue;
+      entry.status = "expired";
+      const tier = this.#tiers.get(entry.tierId);
+      if (tier && tier.sold > 0) {
+        tier.sold -= 1;
+        expiredTiers.push(tier.id);
+      }
+    }
+    return expiredTiers;
+  }
+
+  // Return active offers belonging to one attendee.
+  async listWaitlistOffers(userId) {
+    return [...this.#waitlistEntries.values()]
+      .filter((entry) => entry.userId === userId && entry.status === "offered")
+      .map((entry) => ({
+        ...copy(entry),
+        eventTitle: this.#events.get(entry.eventId)?.title ?? "Event",
+        tierName: this.#tiers.get(entry.tierId)?.name ?? "Ticket",
+      }));
+  }
+
+  // Find a waitlist entry only for the attendee who owns it, including expired offers.
+  async getWaitlistEntry(id, userId) {
+    const entry = this.#waitlistEntries.get(id);
+    return entry && entry.userId === userId ? copy(entry) : null;
+  }
+
+  // Accept one live offer and turn its held seat into a pending booking.
+  async acceptWaitlistOffer(id, userId, now, booking) {
+    const entry = this.#waitlistEntries.get(id);
+    if (!entry || entry.userId !== userId) throw new DomainError("NOT_FOUND", "Waitlist offer was not found.");
+    if (entry.status !== "offered" || entry.expiresAt <= now) {
+      if (entry.status === "offered") {
+        entry.status = "expired";
+        const tier = this.#tiers.get(entry.tierId);
+        if (tier && tier.sold > 0) tier.sold -= 1;
+      }
+      throw new DomainError("OFFER_EXPIRED", "This waitlist offer has expired.");
+    }
+    entry.status = "accepted";
+    this.#bookings.set(booking.id, copy(booking));
+    this.#bookingReferences.set(booking.reference, booking.id);
+    return { booking: copy(booking), tierId: entry.tierId };
+  }
+
+  // Expire stale pending bookings, releasing each reservation only once.
+  async expirePendingBookings(cutoff, expiredAt) {
+    const expired = [];
+    for (const booking of this.#bookings.values()) {
+      if (booking.status !== "pending" || !booking.createdAt || booking.createdAt > cutoff) continue;
+      const tier = this.#tiers.get(booking.tierId);
+      if (!tier || tier.sold < booking.quantity) continue;
+      booking.status = "cancelled";
+      booking.expiredAt = expiredAt;
+      tier.sold -= booking.quantity;
+      expired.push({ booking: copy(booking), tierId: tier.id });
+    }
+    return expired;
   }
 
   // Return a consistent set of plain records for the domain rules to use.

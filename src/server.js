@@ -4,15 +4,17 @@ import { createApp } from "./http/app.js";
 import { createApiRouter } from "./http/routes.js";
 import { loadConfig } from "./config.js";
 import { SqliteRepository } from "./repositories/sqlite.js";
-import { charge } from "./lib/mockPaymentGateway.js";
+import { charge, refund } from "./lib/mockPaymentGateway.js";
+import { runMaintenance } from "./jobs/maintenance.js";
 
 // Assemble the API with replaceable storage and mock payments.
 export function createApplication(dependencies = {}) {
   const repository = dependencies.repository ?? new SqliteRepository();
-  const paymentGateway = dependencies.paymentGateway ?? { charge };
+  const paymentGateway = { charge, refund, ...(dependencies.paymentGateway ?? {}) };
   const tokenSecret = dependencies.tokenSecret ?? process.env.AUTH_TOKEN_SECRET;
-  const router = createApiRouter({ repository, paymentGateway, tokenSecret });
+  const router = createApiRouter({ repository, paymentGateway, tokenSecret, clock: dependencies.clock });
   const server = createApp({ router, publicDir: dependencies.publicDir });
+  server.repository = repository;
   if (typeof repository.close === "function") {
     server.once("close", () => repository.close());
   }
@@ -22,6 +24,14 @@ export function createApplication(dependencies = {}) {
 // Start the server using validated configuration and the default dependencies.
 export function startServer(config = loadConfig()) {
   const server = createApplication();
+  const repository = server.repository;
+  const maintenanceTimer = setInterval(() => {
+    if (repository) runMaintenance(repository).catch((error) => {
+      console.error("Ticket maintenance failed:", error?.code ?? "unexpected error");
+    });
+  }, 30 * 1000);
+  maintenanceTimer.unref();
+  server.once("close", () => clearInterval(maintenanceTimer));
   server.listen(config.port, () => {
     console.log("Event ticketing server listening on port " + config.port);
   });

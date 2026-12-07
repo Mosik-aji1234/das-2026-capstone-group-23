@@ -183,11 +183,17 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .status-pill { display: inline-block; padding: 6px 10px; border-radius: 99px; color: var(--green-dark); background: var(--mint); font-size: .68rem; font-weight: 700; text-transform: capitalize; white-space: nowrap; }
 .status-pending { color: #795010; background: #fff0cd; }
 .status-cancelled { color: #77514b; background: #eee5e2; }
+.status-refunded { color: #315c79; background: #e4f1fa; }
 .booking-details { flex: 1; }
 .booking-details .eyebrow { margin: 0 0 7px; }
 .booking-details p { margin-bottom: 6px; }
 .booking-details .booking-total { margin: 12px 0 0; color: var(--green-dark); font: 700 1rem "Space Grotesk", sans-serif; }
 .booking-actions { display: flex; flex-direction: column; align-items: end; gap: 8px; }
+.offers-section { margin-top: 42px; }
+.offers-section h2 { font: 700 1.45rem "Space Grotesk", sans-serif; }
+.inline-payment { display: flex; flex-wrap: wrap; justify-content: end; gap: 7px; }
+.inline-payment input { width: 100px; min-height: 40px; padding: 0 10px; border: 1px solid #dce3dd; border-radius: 6px; }
+.inline-payment .payment-message { flex-basis: 100%; }
 
 @media (max-width: 920px) {
   .filter-panel { grid-template-columns: 1fr 1fr 1fr; }

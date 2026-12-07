@@ -12,6 +12,7 @@ async function startApi(t, options = {}) {
     repository: options.repository ?? new MemoryRepository(),
     paymentGateway: options.paymentGateway,
     tokenSecret: options.tokenSecret ?? TEST_SECRET,
+    clock: options.clock,
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -64,7 +65,7 @@ function assertApiError(response, statusCode, code) {
 
 // Create the event details used by organizer API calls.
 function eventDetails(title = "Lagos Tech Meetup") {
-  return { title, city: "Lagos", venue: "Civic Centre", date: "2027-03-20" };
+  return { title, city: "Lagos", venue: "Civic Centre", date: "2030-03-20" };
 }
 
 test("API supports organizer setup and attendee booking, payment, and cancellation", async (t) => {
@@ -160,7 +161,13 @@ test("API supports organizer setup and attendee booking, payment, and cancellati
   const cancelledPaid = await request(port, "POST", "/api/bookings/" + booking.reference + "/cancel", {
     token: attendee,
   });
-  assertApiError(cancelledPaid, 409, "INVALID_TRANSITION");
+  assert.equal(cancelledPaid.statusCode, 200);
+  assert.equal(cancelledPaid.body.booking.status, "refunded");
+  assert.equal(cancelledPaid.body.booking.refundKobo, booking.totalKobo);
+  const cancelledAgain = await request(port, "POST", "/api/bookings/" + booking.reference + "/cancel", {
+    token: attendee,
+  });
+  assertApiError(cancelledAgain, 409, "CONFLICT");
 });
 
 test("API enforces roles, event ownership, and private attendee booking access", async (t) => {
@@ -263,6 +270,53 @@ test("API enforces roles, event ownership, and private attendee booking access",
   });
   assert.equal(unpublished.body.event.status, "draft");
   assert.deepEqual((await request(port, "GET", "/api/events")).body.events, []);
+});
+
+test("Build 8 API previews refunds, offers a freed seat, and accepts the waitlist offer", async (t) => {
+  const repository = new MemoryRepository();
+  const clock = { now: () => new Date("2030-01-01T00:00:00.000Z") };
+  const port = await startApi(t, { repository, clock });
+  const organizer = await account(port, "build8-organizer@example.test", "organizer");
+  const first = await account(port, "build8-first@example.test", "attendee");
+  const next = await account(port, "build8-next@example.test", "attendee");
+  const eventResponse = await request(port, "POST", "/api/events", {
+    token: organizer, body: { ...eventDetails("Build 8 event"), date: "2030-02-01T00:00:00.000Z" },
+  });
+  const event = eventResponse.body.event;
+  const tierResponse = await request(port, "POST", "/api/events/" + event.id + "/tiers", {
+    token: organizer, body: { name: "General", priceKobo: 1001, capacity: 1 },
+  });
+  const tier = tierResponse.body.tier;
+  await request(port, "POST", "/api/events/" + event.id + "/publish", { token: organizer });
+  const booked = await request(port, "POST", "/api/bookings", {
+    token: first, body: { eventId: event.id, tierId: tier.id, quantity: 1 },
+  });
+  const reference = booked.body.booking.reference;
+  await request(port, "POST", "/api/bookings/" + reference + "/pay", {
+    token: first, body: { decline: false },
+  });
+  const joined = await request(port, "POST", "/api/waitlist", {
+    token: next, body: { eventId: event.id, tierId: tier.id },
+  });
+  assert.equal(joined.statusCode, 201);
+  assertApiError(await request(port, "POST", "/api/waitlist", {
+    token: next, body: { eventId: event.id, tierId: tier.id },
+  }), 409, "ALREADY_ON_WAITLIST");
+
+  const quote = await request(port, "GET", "/api/bookings/" + reference + "/refund", { token: first });
+  assert.equal(quote.body.refundKobo, 1001);
+  assert.equal((await repository.getTier(tier.id)).sold, 1, "preview does not release the seat");
+  const cancelled = await request(port, "POST", "/api/bookings/" + reference + "/cancel", { token: first });
+  assert.equal(cancelled.body.booking.status, "refunded");
+
+  const offers = await request(port, "GET", "/api/waitlist/offers", { token: next });
+  assert.equal(offers.body.offers.length, 1);
+  assert.equal(offers.body.offers[0].id, joined.body.entry.id);
+  assert.equal((await repository.getTier(tier.id)).sold, 1, "the offer reserves the freed seat");
+  const accepted = await request(port, "POST", "/api/waitlist/" + joined.body.entry.id + "/accept", { token: next });
+  assert.equal(accepted.statusCode, 201);
+  assert.equal(accepted.body.booking.status, "pending");
+  assert.equal(accepted.body.booking.totalKobo, 1001);
 });
 
 test("API uses the standard JSON 404 shape for unknown routes", async (t) => {
