@@ -4,9 +4,15 @@ import http from "node:http";
 import { createApplication } from "../src/server.js";
 import { MemoryRepository } from "../src/repositories/memory.js";
 
+const TEST_SECRET = "build-7-test-secret-value-at-least-32-bytes";
+
 // Start the real API on a free port and close it when the test completes.
 async function startApi(t, options = {}) {
-  const server = createApplication(options);
+  const server = createApplication({
+    repository: options.repository ?? new MemoryRepository(),
+    paymentGateway: options.paymentGateway,
+    tokenSecret: options.tokenSecret ?? TEST_SECRET,
+  });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -20,32 +26,31 @@ async function startApi(t, options = {}) {
 // Send one request to the test server and parse its JSON response.
 function request(port, method, path, options = {}) {
   return new Promise((resolve, reject) => {
-    const headers = {};
-    if (options.userId) headers["x-user-id"] = options.userId;
+    const headers = { ...options.headers };
+    if (options.token) headers.Authorization = "Bearer " + options.token;
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
 
-    const clientRequest = http.request({
-      hostname: "127.0.0.1",
-      port,
-      method,
-      path,
-      headers,
-    }, (response) => {
+    const clientRequest = http.request({ hostname: "127.0.0.1", port, method, path, headers }, (response) => {
       const chunks = [];
       response.on("data", (chunk) => chunks.push(chunk));
       response.on("end", () => {
         const text = Buffer.concat(chunks).toString("utf8");
-        resolve({
-          statusCode: response.statusCode,
-          body: text ? JSON.parse(text) : null,
-          text,
-        });
+        resolve({ statusCode: response.statusCode, body: text ? JSON.parse(text) : null, text });
       });
     });
     clientRequest.on("error", reject);
     if (options.body !== undefined) clientRequest.write(JSON.stringify(options.body));
     clientRequest.end();
   });
+}
+
+// Sign up an API test account and return only its bearer token.
+async function account(port, email, role) {
+  const response = await request(port, "POST", "/api/auth/signup", {
+    body: { email, password: "test-password-123", role },
+  });
+  assert.equal(response.statusCode, 201);
+  return response.body.token;
 }
 
 // Check an API error has only the shared code and message fields.
@@ -57,12 +62,12 @@ function assertApiError(response, statusCode, code) {
   assert.equal(typeof response.body.error.message, "string");
 }
 
-// Create the same event shape used by the curl examples.
+// Create the event details used by organizer API calls.
 function eventDetails(title = "Lagos Tech Meetup") {
   return { title, city: "Lagos", venue: "Civic Centre", date: "2027-03-20" };
 }
 
-test("API supports organizer event setup, public search, attendee booking, pay, and cancel", async (t) => {
+test("API supports organizer setup and attendee booking, payment, and cancellation", async (t) => {
   const repository = new MemoryRepository();
   let chargeCalls = 0;
   const paymentGateway = {
@@ -75,18 +80,20 @@ test("API supports organizer event setup, public search, attendee booking, pay, 
     },
   };
   const port = await startApi(t, { repository, paymentGateway });
+  const organizer = await account(port, "organizer@example.test", "organizer");
+  const attendee = await account(port, "attendee@example.test", "attendee");
+  const anotherAttendee = await account(port, "second@example.test", "attendee");
 
   const created = await request(port, "POST", "/api/events", {
-    userId: "organizer-1",
+    token: organizer,
     body: eventDetails(),
   });
   assert.equal(created.statusCode, 201);
   const event = created.body.event;
   assert.equal(event.status, "draft");
-  assert.equal(event.organizerId, "organizer-1");
 
   const added = await request(port, "POST", "/api/events/" + event.id + "/tiers", {
-    userId: "organizer-1",
+    token: organizer,
     body: { name: "General", priceKobo: 500000, capacity: 3 },
   });
   assert.equal(added.statusCode, 201);
@@ -94,17 +101,18 @@ test("API supports organizer event setup, public search, attendee booking, pay, 
   assert.equal(tier.sold, 0);
 
   const published = await request(port, "POST", "/api/events/" + event.id + "/publish", {
-    userId: "organizer-1",
+    token: organizer,
   });
   assert.equal(published.statusCode, 200);
   assert.equal(published.body.event.status, "published");
 
   const search = await request(port, "GET", "/api/events?q=TECH&city=lagos&sortBy=date");
-  assert.equal(search.statusCode, 200);
   assert.deepEqual(search.body.events.map((item) => item.id), [event.id]);
+  const details = await request(port, "GET", "/api/events/" + event.id);
+  assert.equal(details.body.event.id, event.id);
 
   const bookingResponse = await request(port, "POST", "/api/bookings", {
-    userId: "attendee-1",
+    token: attendee,
     body: { eventId: event.id, tierId: tier.id, quantity: 2 },
   });
   assert.equal(bookingResponse.statusCode, 201);
@@ -114,129 +122,151 @@ test("API supports organizer event setup, public search, attendee booking, pay, 
   assert.ok(booking.reference);
 
   const soldOut = await request(port, "POST", "/api/bookings", {
-    userId: "attendee-2",
+    token: anotherAttendee,
     body: { eventId: event.id, tierId: tier.id, quantity: 2 },
   });
   assertApiError(soldOut, 409, "SOLD_OUT");
   assert.equal((await repository.getTier(tier.id)).sold, 2);
 
+  const privateRead = await request(port, "GET", "/api/bookings/" + booking.reference, {
+    token: anotherAttendee,
+  });
+  assertApiError(privateRead, 404, "NOT_FOUND");
+  const otherList = await request(port, "GET", "/api/bookings", { token: anotherAttendee });
+  assert.deepEqual(otherList.body.bookings, []);
+
   const decline = await request(port, "POST", "/api/bookings/" + booking.reference + "/pay", {
-    userId: "attendee-1",
+    token: attendee,
     body: { decline: true, cardNumber: "must-not-reach-gateway" },
   });
   assertApiError(decline, 402, "PAYMENT_DECLINED");
   assert.equal((await repository.getBookingByReference(booking.reference)).status, "pending");
 
   const paid = await request(port, "POST", "/api/bookings/" + booking.reference + "/pay", {
-    userId: "attendee-1",
+    token: attendee,
     body: { decline: false },
   });
-  assert.equal(paid.statusCode, 200);
   assert.equal(paid.body.booking.status, "paid");
-  assert.equal(paid.body.booking.reference, booking.reference);
   assert.equal(paid.body.payment.status, "succeeded");
   assert.equal(chargeCalls, 2);
 
   const paidAgain = await request(port, "POST", "/api/bookings/" + booking.reference + "/pay", {
-    userId: "attendee-1",
+    token: attendee,
     body: { decline: false },
   });
   assertApiError(paidAgain, 409, "INVALID_TRANSITION");
   assert.equal(chargeCalls, 2);
 
   const cancelledPaid = await request(port, "POST", "/api/bookings/" + booking.reference + "/cancel", {
-    userId: "attendee-1",
+    token: attendee,
   });
   assertApiError(cancelledPaid, 409, "INVALID_TRANSITION");
 });
 
-test("API covers ownership, draft hiding, validation, unpaid cancellation, and unpublishing", async (t) => {
+test("API enforces roles, event ownership, and private attendee booking access", async (t) => {
   const repository = new MemoryRepository();
   const port = await startApi(t, { repository });
+  const organizer = await account(port, "owner@example.test", "organizer");
+  const otherOrganizer = await account(port, "other-owner@example.test", "organizer");
+  const attendee = await account(port, "buyer@example.test", "attendee");
+  const otherAttendee = await account(port, "other-buyer@example.test", "attendee");
 
-  const missingIdentity = await request(port, "POST", "/api/events", {
+  const missingToken = await request(port, "POST", "/api/events", {
     body: eventDetails(),
   });
-  assertApiError(missingIdentity, 401, "AUTHENTICATION_REQUIRED");
+  assertApiError(missingToken, 401, "UNAUTHENTICATED");
+  const oldHeader = await request(port, "POST", "/api/events", {
+    headers: { "x-user-id": "owner@example.test" },
+    body: eventDetails(),
+  });
+  assertApiError(oldHeader, 401, "UNAUTHENTICATED");
 
   const invalid = await request(port, "POST", "/api/events", {
-    userId: "organizer-1",
+    token: organizer,
     body: { ...eventDetails(), title: "" },
   });
   assertApiError(invalid, 400, "VALIDATION");
   assert.equal((await repository.listEvents()).length, 0);
 
+  const attendeeCreate = await request(port, "POST", "/api/events", {
+    token: attendee,
+    body: eventDetails(),
+  });
+  assertApiError(attendeeCreate, 403, "FORBIDDEN");
+
   const created = await request(port, "POST", "/api/events", {
-    userId: "organizer-1",
+    token: organizer,
     body: eventDetails(),
   });
   const event = created.body.event;
-  const hidden = await request(port, "GET", "/api/events");
-  assert.equal(hidden.body.events.length, 0);
+  assert.deepEqual((await request(port, "GET", "/api/events")).body.events, []);
 
   const noTierPublish = await request(port, "POST", "/api/events/" + event.id + "/publish", {
-    userId: "organizer-1",
+    token: organizer,
   });
   assertApiError(noTierPublish, 409, "INVALID_STATE");
 
   const foreignTier = await request(port, "POST", "/api/events/" + event.id + "/tiers", {
-    userId: "organizer-2",
+    token: otherOrganizer,
     body: { name: "General", priceKobo: 500000, capacity: 3 },
   });
   assertApiError(foreignTier, 403, "FORBIDDEN");
 
   const added = await request(port, "POST", "/api/events/" + event.id + "/tiers", {
-    userId: "organizer-1",
+    token: organizer,
     body: { name: "General", priceKobo: 500000, capacity: 3 },
   });
   const tier = added.body.tier;
+  assertApiError(await request(port, "GET", "/api/organizer/events", { token: attendee }), 403, "FORBIDDEN");
   const published = await request(port, "POST", "/api/events/" + event.id + "/publish", {
-    userId: "organizer-1",
+    token: organizer,
   });
   assert.equal(published.body.event.status, "published");
 
-  const badPrice = await request(port, "GET", "/api/events?maxPriceCents=500000.5");
-  assertApiError(badPrice, 400, "VALIDATION");
-
+  assertApiError(await request(port, "GET", "/api/events?maxPriceCents=500000.5"), 400, "VALIDATION");
   const unavailable = await request(port, "POST", "/api/bookings", {
-    userId: "attendee-1",
+    token: attendee,
     body: { eventId: event.id, tierId: tier.id, quantity: 0 },
   });
   assertApiError(unavailable, 400, "VALIDATION");
 
   const booking = await request(port, "POST", "/api/bookings", {
-    userId: "attendee-1",
+    token: attendee,
     body: { eventId: event.id, tierId: tier.id, quantity: 2 },
   });
   const reference = booking.body.booking.reference;
-
-  const foreignCancel = await request(port, "POST", "/api/bookings/" + reference + "/cancel", {
-    userId: "attendee-2",
-  });
-  assertApiError(foreignCancel, 403, "FORBIDDEN");
+  assertApiError(await request(port, "GET", "/api/bookings/" + reference, {
+    token: otherAttendee,
+  }), 404, "NOT_FOUND");
+  assert.deepEqual((await request(port, "GET", "/api/bookings", {
+    token: otherAttendee,
+  })).body.bookings, []);
+  assertApiError(await request(port, "POST", "/api/bookings/" + reference + "/cancel", {
+    token: otherAttendee,
+  }), 404, "NOT_FOUND");
 
   const cancelled = await request(port, "POST", "/api/bookings/" + reference + "/cancel", {
-    userId: "attendee-1",
+    token: attendee,
   });
-  assert.equal(cancelled.statusCode, 200);
   assert.equal(cancelled.body.booking.status, "cancelled");
   assert.equal((await repository.getTier(tier.id)).sold, 0);
-
-  const payCancelled = await request(port, "POST", "/api/bookings/" + reference + "/pay", {
-    userId: "attendee-1",
+  assertApiError(await request(port, "POST", "/api/bookings/" + reference + "/pay", {
+    token: attendee,
     body: { decline: false },
-  });
-  assertApiError(payCancelled, 409, "INVALID_TRANSITION");
+  }), 409, "INVALID_TRANSITION");
 
+  assertApiError(await request(port, "POST", "/api/events/" + event.id + "/unpublish", {
+    token: otherOrganizer,
+  }), 403, "FORBIDDEN");
   const unpublished = await request(port, "POST", "/api/events/" + event.id + "/unpublish", {
-    userId: "organizer-1",
+    token: organizer,
   });
   assert.equal(unpublished.body.event.status, "draft");
-  assert.equal((await request(port, "GET", "/api/events")).body.events.length, 0);
+  assert.deepEqual((await request(port, "GET", "/api/events")).body.events, []);
 });
 
 test("API uses the standard JSON 404 shape for unknown routes", async (t) => {
-  const port = await startApi(t, { repository: new MemoryRepository() });
+  const port = await startApi(t);
   const response = await request(port, "GET", "/api/missing");
   assertApiError(response, 404, "NOT_FOUND");
 });

@@ -1,5 +1,6 @@
 import { cancelBooking, createBooking, getEvent, pay } from "../api.js";
 import { el, formatEventDate, formatMoney } from "../ui.js";
+import { renderAccountNavigation } from "../navigation.js";
 
 const eventContent = document.querySelector("#event-content");
 const errorNotice = document.querySelector("#event-error");
@@ -9,13 +10,14 @@ let activeBooking;
 let countdownTimer;
 let holdActive = false;
 let paymentComplete = false;
+renderAccountNavigation(document.querySelector("#account-nav"));
 
 // Show the event details, ticket tiers, and an initially hidden checkout panel.
 function renderEvent(event) {
   currentEvent = event;
   const eventHero = el("section", { className: "event-detail-hero" }, [
     el("div", { className: "event-detail-copy" }, [
-      el("p", { className: "eyebrow" }, event.kind + " · " + event.city),
+      el("p", { className: "eyebrow" }, [event.kind, event.city].filter(Boolean).join(" · ")),
       el("h1", {}, event.title),
       el("p", {}, formatEventDate(event.date) + " · " + event.venue),
     ]),
@@ -141,6 +143,7 @@ function renderTiers(event, container = document.querySelector(".tier-list")) {
     ]);
     bookingForm.addEventListener("submit", async (submitEvent) => {
       submitEvent.preventDefault();
+      bookingForm.nextElementSibling?.remove();
       const button = bookingForm.querySelector("button[type='submit']");
       button.disabled = true;
       try {
@@ -149,13 +152,18 @@ function renderTiers(event, container = document.querySelector(".tier-list")) {
           tierId: tier.id,
           quantity: Number(quantity.value),
         });
-        activeBooking = result.booking;
+        activeBooking = { ...result.booking, expiresAt: Date.now() + 10 * 60 * 1000 };
         holdActive = true;
         const refreshed = await getEvent(event.id);
         currentEvent = refreshed.event;
         renderTiers(currentEvent, container);
         showCheckout(activeBooking);
       } catch (error) {
+        if (error?.error?.code === "UNAUTHENTICATED") {
+          const next = window.location.pathname + window.location.search;
+          window.location.href = "/login.html?next=" + encodeURIComponent(next);
+          return;
+        }
         const message = error?.error?.message ?? "We could not reserve those tickets. Please try again.";
         button.disabled = false;
         const notice = el("p", { className: "payment-message error", role: "alert" }, message);

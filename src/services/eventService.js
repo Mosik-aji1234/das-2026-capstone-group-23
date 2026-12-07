@@ -12,7 +12,7 @@ import { loadDomainStore } from "./domainStore.js";
 // Validate the temporary caller identity used before login is added in Build 7.
 function requireUserId(userId) {
   if (typeof userId !== "string" || userId.trim() === "") {
-    throw new DomainError("AUTHENTICATION_REQUIRED", "Send an x-user-id header.");
+    throw new DomainError("UNAUTHENTICATED", "A signed-in account is required.");
   }
   return userId.trim();
 }
@@ -75,4 +75,24 @@ export async function unpublishEvent(repository, userId, eventId) {
 export async function searchEvents(repository, criteria, sortBy = "date") {
   const store = await loadDomainStore(repository);
   return searchDomainEvents(listEventSummaries(store), criteria, sortBy);
+}
+
+// List only the organizer's events, including drafts for their dashboard.
+export async function listOrganizerEvents(repository, userId) {
+  const store = await loadDomainStore(repository);
+  const ownedIds = new Set([...store.events.values()]
+    .filter((event) => event.organizerId === userId)
+    .map((event) => event.id));
+  return listEventSummaries(store, { publishedOnly: false })
+    .filter((event) => ownedIds.has(event.id));
+}
+
+// Find a single published event for the public event detail page.
+export async function getPublicEvent(repository, eventId) {
+  const store = await loadDomainStore(repository);
+  const event = store.events.get(eventId);
+  if (!event || event.status !== "published") {
+    throw new DomainError("NOT_FOUND", "Event " + eventId + " was not found.");
+  }
+  return listEventSummaries(store).find((summary) => summary.id === eventId);
 }

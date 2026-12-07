@@ -10,7 +10,8 @@ import { charge } from "./lib/mockPaymentGateway.js";
 export function createApplication(dependencies = {}) {
   const repository = dependencies.repository ?? new SqliteRepository();
   const paymentGateway = dependencies.paymentGateway ?? { charge };
-  const router = createApiRouter({ repository, paymentGateway });
+  const tokenSecret = dependencies.tokenSecret ?? process.env.AUTH_TOKEN_SECRET;
+  const router = createApiRouter({ repository, paymentGateway, tokenSecret });
   const server = createApp({ router, publicDir: dependencies.publicDir });
   if (typeof repository.close === "function") {
     server.once("close", () => repository.close());

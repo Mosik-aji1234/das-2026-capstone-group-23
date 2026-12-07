@@ -1,11 +1,13 @@
 import { listEvents } from "../api.js";
 import { el, formatEventDate, formatMoney } from "../ui.js";
+import { renderAccountNavigation } from "../navigation.js";
 
 const filterForm = document.querySelector("#filters");
 const eventList = document.querySelector("#event-list");
 const resultCount = document.querySelector("#result-count");
 const emptyState = document.querySelector("#empty-state");
 const citySelect = document.querySelector("#city");
+renderAccountNavigation(document.querySelector("#account-nav"));
 
 // Add each sample city to the filter menu without duplicating an existing option.
 async function fillCityOptions() {
@@ -22,7 +24,7 @@ function eventCard(event, index) {
   const lowestPrice = Math.min(...event.tiers.map((tier) => tier.priceKobo));
   const art = el("div", { className: "event-art theme-" + ["green", "orange", "blue", "lilac"][index % 4] }, [
     el("span", { className: "art-index", "aria-hidden": "true" }, String(index + 1).padStart(2, "0")),
-    el("span", { className: "art-kind" }, event.kind),
+    el("span", { className: "art-kind" }, event.kind ?? "Event"),
   ]);
   const detailsLink = el("a", {
     className: "event-link",

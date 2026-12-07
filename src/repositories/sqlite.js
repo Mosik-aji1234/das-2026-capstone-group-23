@@ -48,16 +48,52 @@ function bookingRecord(row) {
   };
 }
 
+// Convert a database account row for internal authentication checks.
+function accountRecord(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+  };
+}
+
 // A SQLite-backed repository implementing the same read and save operations as memory.js.
 export class SqliteRepository {
   constructor(databasePath) {
     this.database = openDatabase(databasePath);
   }
 
-  // Create a lightweight user record for the temporary x-user-id identity.
+  // Create a row for legacy fixtures and seed data when it does not exist yet.
   async ensureUser(id) {
     this.database.prepare("INSERT OR IGNORE INTO users (id) VALUES (?)").run(id);
     return id;
+  }
+
+  // Save a new account; email uniqueness is enforced by SQLite as well as the service.
+  async createUser(user) {
+    try {
+      this.database.prepare(`
+        INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)
+      `).run(user.id, user.email, user.passwordHash, user.role);
+    } catch (error) {
+      if (await this.getUserByEmail(user.email)) {
+        throw new DomainError("EMAIL_TAKEN", "An account with this email already exists.");
+      }
+      throw error;
+    }
+    return this.getUserById(user.id);
+  }
+
+  // Find an account by its normalized email address.
+  async getUserByEmail(email) {
+    return accountRecord(this.database.prepare("SELECT * FROM users WHERE email = ?").get(email));
+  }
+
+  // Find an account by id for bearer-token role checks.
+  async getUserById(id) {
+    return accountRecord(this.database.prepare("SELECT * FROM users WHERE id = ?").get(id));
   }
 
   // Find an event by id and include its tier id list.
