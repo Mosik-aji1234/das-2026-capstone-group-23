@@ -25,11 +25,11 @@ Use the linked build guide for the full requirements and acceptance criteria.
 4. Run the checks listed by that build. Record AI prompts and corrections in
    [`ai-log.md`](ai-log.md).
 5. Commit with the build number and contributors' names, push the branch, and
-   open a pull request into `main`. Merge after review and required checks pass.
+   open a pull request into `main`. Merge after review and required checks pass.   
 
 ## Current project state
 
 The project has implemented the Build 1–9 feature set. Build 9 is the current
 capstone milestone; its CI workflow runs the automated test suite on branch
 pushes and pull requests. Refer to the individual build guides for their exact
-acceptance criteria and to the pull request history for merge status.
+acceptance criteria and to the pull request history for merge status.Eventually only 2 people was active during the whole process the Lead and 1 other member out of 8 members that joined the group which was supposed to contain 20 members.
