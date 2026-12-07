@@ -14,15 +14,26 @@ role or contribution if useful.
 
 | Participant name | Role or contribution |
 |---|---|
-| Moses Ajayi lead (active) | |
-| Abdulhamid Salisu co lead (active) | |
-| Finezze inactive | |
-| Success inactive| |
-| phendrix inactive | |
-| No name | |
-| No name | |
-| No name | |
-| No name | |
+| Moses Ajayi | Lead (active) |
+| Abdulhamid Salisu  | Co-lead (active) |
+| Balikis Gbemi Balogun | inactive |
+| Emmanuel Ezekulie | inactive |
+| Ezeh Collins Chibuike | inactive |
+| Akinntayo Temiloluwa | inactive |
+| Akinola Stephen | inactive |
+| Arogunjo Oluwalase David | inactive |
+| Greatest George Evanson | inactive |
+| ifeychukwu244 | inactive |
+| Joshua Babarinde | inactive |
+| Micheal Obebe | inactive |
+| Musa Oluwatimilehin Godspower | inactive |
+| Oge Oluwaseun Israel | inactive |
+| Oluwadamilola Abiodun | inactive |
+| Oluwatobiloba Oreofe Akinnubi | inactive |
+| Oluwayemi Confidence | inactive |
+| Paul kijie odok | inactive |
+| Popoola Oluwasoga | inactive |
+| ronald19gometi | inactive |
 
 ## What the app does
 
