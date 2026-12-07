@@ -12,7 +12,10 @@ export function createApplication(dependencies = {}) {
   const repository = dependencies.repository ?? new SqliteRepository();
   const paymentGateway = { charge, refund, ...(dependencies.paymentGateway ?? {}) };
   const tokenSecret = dependencies.tokenSecret ?? process.env.AUTH_TOKEN_SECRET;
-  const router = createApiRouter({ repository, paymentGateway, tokenSecret, clock: dependencies.clock });
+  const ticketTokenSecret = dependencies.ticketTokenSecret ?? process.env.TICKET_TOKEN_SECRET;
+  const router = createApiRouter({
+    repository, paymentGateway, tokenSecret, ticketTokenSecret, clock: dependencies.clock,
+  });
   const server = createApp({ router, publicDir: dependencies.publicDir });
   server.repository = repository;
   if (typeof repository.close === "function") {

@@ -23,7 +23,8 @@ function goToAccount(user) {
   } else {
     window.location.href = user.role === "organizer"
       ? "/organizer.html"
-      : user.role === "attendee" ? "/tickets.html" : "/";
+      : user.role === "attendee" ? "/tickets.html"
+        : user.role === "staff" ? "/checkin.html" : "/";
   }
 }
 

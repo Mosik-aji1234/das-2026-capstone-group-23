@@ -99,3 +99,27 @@ unsure about.
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
 
 [All milestones](milestones.md) · [Build 8](build-8.md)
+
+## Run Build 9
+
+In PowerShell, generate two separate secrets in the current terminal session,
+then start the server. Do not print or commit either secret.
+
+```powershell
+$authBytes = New-Object byte[] 32
+$randomSource = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$randomSource.GetBytes($authBytes)
+$env:AUTH_TOKEN_SECRET = [Convert]::ToBase64String($authBytes)
+$ticketBytes = New-Object byte[] 32
+$randomSource.GetBytes($ticketBytes)
+$env:TICKET_TOKEN_SECRET = [Convert]::ToBase64String($ticketBytes)
+$randomSource.Dispose()
+npm run seed
+npm start
+```
+
+Open `http://localhost:3000`. Sign up as an organizer to publish an event,
+attend it with an attendee account, and sign in with a staff account at
+`/checkin.html`. Staff can select the event and scan with a camera or paste the
+ticket code. Run `npm test`; GitHub Actions runs the same command on pushes and
+pull requests.

@@ -138,3 +138,21 @@
   with a one-event SQLite seed, so the seed script now adds the missing city
   samples idempotently while preserving existing events. No external packages
   or secrets were added.
+
+## Build 9: QR check-in, CI, security, and demo-ready
+**Name:** Moses Ajayi
+- **What I asked:** Add private signed ticket QR codes, staff-only check-in,
+  atomic duplicate-scan protection, security headers, IP rate limits, CI,
+  security notes, Build 9 user stories, and a demo debugging story.
+- **What came back:** A dedicated HMAC ticket-token key, a bundled QR encoder,
+  staff check-in and camera/paste pages, a database migration for first-scan
+  status and time, protective response headers, login/check-in rate limits,
+  a Node 22 GitHub Actions workflow, and regression tests.
+- **What was wrong with it (or "nothing"), and what I changed:** An early
+  check-in approach that reads a booking and then writes its new status would
+  let two simultaneous scans both pass. I moved admission into one conditional
+  SQLite `UPDATE`; the losing scan then reads and reports the winning scan's
+  timestamp. The Build 8 database also lacked a `checked_in` status and
+  timestamp column, so I added a preserving migration. No real secrets or
+  outside packages were added; the two signing secrets are separately required
+  at runtime.

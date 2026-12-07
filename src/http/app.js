@@ -11,6 +11,7 @@ import {
 import { fileURLToPath } from "node:url";
 import { DomainError } from "../domain/errors.js";
 import { Router } from "./router.js";
+import { applySecurityHeaders } from "./securityHeaders.js";
 
 const DEFAULT_PUBLIC_DIR = resolve(fileURLToPath(new URL("../../public/", import.meta.url)));
 const MIME_TYPES = Object.freeze({
@@ -47,6 +48,7 @@ function sendError(response, error) {
       FORBIDDEN: 403,
       INVALID_JSON: 400,
       INVALID_CREDENTIALS: 401,
+      INVALID: 400,
       ALREADY_ON_WAITLIST: 409,
       BOOKING_EXPIRED: 409,
       EVENT_STARTED: 409,
@@ -54,6 +56,9 @@ function sendError(response, error) {
       NOT_FOUND: 404,
       NOT_SOLD_OUT: 409,
       OFFER_EXPIRED: 409,
+      WRONG_EVENT: 409,
+      DUPLICATE_SCAN: 409,
+      RATE_LIMITED: 429,
       PAYMENT_DECLINED: 402,
       CONFLICT: 409,
       INVALID_STATE: 409,
@@ -183,6 +188,7 @@ export function createApp(options = {}) {
   }
 
   return createServer(async (request, response) => {
+    applySecurityHeaders(response);
     try {
       const url = new URL(request.url, "http://localhost");
       const body = await readJsonBody(request);

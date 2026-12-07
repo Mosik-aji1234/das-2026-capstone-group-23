@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Staff ticket check-in.">
+    <title>Staff check-in · Ticketly</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/checkin.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ticketly home"><span class="brand-mark" aria-hidden="true">T</span> ticketly</a>
+      <nav aria-label="Main navigation"><a class="nav-link" href="/">Discover events</a></nav>
+      <div id="account-nav" class="account-nav"></div>
+    </header>
+    <main class="page-shell dashboard-page checkin-page">
+      <p class="eyebrow">EVENT STAFF</p>
+      <h1>Check in a ticket</h1>
+      <p id="checkin-status" class="loading-message" role="status" aria-live="polite">Checking staff access…</p>
+      <form id="checkin-form" class="checkin-form" hidden>
+        <div class="field">
+          <label for="checkin-event">Event</label>
+          <select id="checkin-event" name="eventId" required>
+            <option value="">Choose an event</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ticket-code">Ticket QR code</label>
+          <textarea id="ticket-code" name="code" rows="3" autocomplete="off" required></textarea>
+          <span class="field-help">Paste the ticket code or scan its QR with a camera.</span>
+        </div>
+        <div class="checkin-actions">
+          <button id="start-scan" class="button button-secondary" type="button">Scan with camera</button>
+          <button class="button button-primary" type="submit">Check in</button>
+        </div>
+        <video id="scanner-video" class="scanner-video" aria-label="Camera QR preview" playsinline hidden></video>
+      </form>
+    </main>
+    <footer class="site-footer"><span>ticketly · Staff check-in</span><span>Course capstone demo</span></footer>
+  </body>
+</html>

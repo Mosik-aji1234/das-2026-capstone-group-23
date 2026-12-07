@@ -114,3 +114,20 @@ hold:
 curl -i -X POST "http://localhost:3000/api/waitlist/$OFFER_ID/accept" \
   -H "Authorization: Bearer $ATTENDEE_TOKEN"
 ```
+
+## 7. Staff checks in a paid ticket
+
+Create or sign in to an account with the `staff` role. Choose an event in the
+check-in page and paste the signed token shown with the attendee's paid ticket,
+or use the page's camera scanner:
+
+```sh
+curl -i -X POST http://localhost:3000/api/checkin \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $STAFF_TOKEN" \
+  -d '{"eventId":"EVENT_ID","code":"SIGNED_TICKET_CODE"}'
+```
+
+The ticket code is signed with `TICKET_TOKEN_SECRET` and contains only the
+booking reference and issue time. A repeated scan returns `DUPLICATE_SCAN`
+with the original check-in time.

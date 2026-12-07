@@ -45,6 +45,7 @@ function bookingRecord(row) {
     createdAt: row.created_at,
     ...(row.expired_at ? { expiredAt: row.expired_at } : {}),
     refundKobo: row.refund_kobo ?? 0,
+    ...(row.checked_in_at ? { checkedInAt: row.checked_in_at } : {}),
     ...(row.payment_transaction_id
       ? { paymentTransactionId: row.payment_transaction_id }
       : {}),
@@ -172,6 +173,15 @@ export class SqliteRepository {
     );
   }
 
+  // Admit exactly one concurrent scan with a single atomic conditional update.
+  async checkInBooking(reference, eventId, checkedInAt) {
+    const result = this.database.prepare(`
+      UPDATE bookings SET status = 'checked_in', checked_in_at = ?
+      WHERE reference = ? AND event_id = ? AND status = 'paid' AND checked_in_at IS NULL
+    `).run(checkedInAt, reference, eventId);
+    return result.changes;
+  }
+
   // Return all persisted bookings.
   async listBookings() {
     return this.database.prepare("SELECT * FROM bookings ORDER BY rowid")
@@ -183,8 +193,8 @@ export class SqliteRepository {
     this.database.prepare(`
       INSERT INTO bookings (
         id, reference, event_id, tier_id, user_id, attendee_name,
-        quantity, total_kobo, status, payment_transaction_id, created_at, expired_at, refund_kobo
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        quantity, total_kobo, status, payment_transaction_id, created_at, expired_at, refund_kobo, checked_in_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         reference = excluded.reference, event_id = excluded.event_id,
         tier_id = excluded.tier_id, user_id = excluded.user_id,
@@ -192,12 +202,12 @@ export class SqliteRepository {
         total_kobo = excluded.total_kobo, status = excluded.status,
         payment_transaction_id = excluded.payment_transaction_id,
         created_at = excluded.created_at, expired_at = excluded.expired_at,
-        refund_kobo = excluded.refund_kobo
+        refund_kobo = excluded.refund_kobo, checked_in_at = excluded.checked_in_at
     `).run(
       booking.id, booking.reference, booking.eventId, booking.tierId, booking.userId,
       booking.attendeeName, booking.quantity, booking.totalKobo, booking.status,
       booking.paymentTransactionId ?? null, booking.createdAt ?? new Date().toISOString(),
-      booking.expiredAt ?? null, booking.refundKobo ?? 0,
+      booking.expiredAt ?? null, booking.refundKobo ?? 0, booking.checkedInAt ?? null,
     );
     return this.getBooking(booking.id);
   }
@@ -218,12 +228,13 @@ export class SqliteRepository {
       this.database.prepare(`
         INSERT INTO bookings (
           id, reference, event_id, tier_id, user_id, attendee_name,
-          quantity, total_kobo, status, payment_transaction_id, created_at, expired_at, refund_kobo
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          quantity, total_kobo, status, payment_transaction_id, created_at, expired_at, refund_kobo, checked_in_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         booking.id, booking.reference, booking.eventId, booking.tierId, booking.userId,
         booking.attendeeName, booking.quantity, booking.totalKobo, booking.status, null,
         booking.createdAt ?? new Date().toISOString(), booking.expiredAt ?? null, booking.refundKobo ?? 0,
+        booking.checkedInAt ?? null,
       );
       this.database.exec("COMMIT");
       return this.getBooking(booking.id);

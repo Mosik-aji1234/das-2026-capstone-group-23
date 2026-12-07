@@ -20,6 +20,7 @@ export function openDatabase(databasePath = DEFAULT_DATABASE_PATH) {
   database.exec(readFileSync(SCHEMA_PATH, "utf8"));
   migrateUsers(database);
   migrateBuild8(database);
+  migrateBuild9(database);
   return database;
 }
 
@@ -91,4 +92,49 @@ function migrateBuild8(database) {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_waitlist_one_active_entry
       ON waitlist_entries(tier_id, user_id) WHERE status IN ('waiting', 'offered');
   `);
+}
+
+// Add the checked-in state and first-scan timestamp while preserving existing tickets.
+function migrateBuild9(database) {
+  const definition = database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bookings'").get()?.sql ?? "";
+  const columns = new Set(database.prepare("PRAGMA table_info(bookings)").all().map((row) => row.name));
+  if (!definition.includes("'checked_in'") || !columns.has("checked_in_at")) {
+    database.exec("PRAGMA foreign_keys = OFF;");
+    database.exec("BEGIN IMMEDIATE;");
+    try {
+      database.exec(`
+        CREATE TABLE bookings_build9 (
+          id TEXT PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+          event_id TEXT NOT NULL REFERENCES events(id),
+          tier_id TEXT NOT NULL REFERENCES ticket_tiers(id),
+          user_id TEXT NOT NULL REFERENCES users(id), attendee_name TEXT NOT NULL,
+          quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 10),
+          total_kobo INTEGER NOT NULL CHECK (total_kobo >= 0),
+          status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in')),
+          payment_transaction_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          expired_at TEXT, refund_kobo INTEGER NOT NULL DEFAULT 0 CHECK (refund_kobo >= 0),
+          checked_in_at TEXT
+        );
+      `);
+      const checkedInAt = columns.has("checked_in_at") ? "checked_in_at" : "NULL";
+      database.exec(`
+        INSERT INTO bookings_build9 (
+          id, reference, event_id, tier_id, user_id, attendee_name, quantity,
+          total_kobo, status, payment_transaction_id, created_at, expired_at,
+          refund_kobo, checked_in_at
+        ) SELECT id, reference, event_id, tier_id, user_id, attendee_name, quantity,
+          total_kobo, status, payment_transaction_id, created_at, expired_at,
+          refund_kobo, ${checkedInAt} FROM bookings;
+        DROP TABLE bookings;
+        ALTER TABLE bookings_build9 RENAME TO bookings;
+      `);
+      database.exec("COMMIT;");
+    } catch (error) {
+      database.exec("ROLLBACK;");
+      throw error;
+    } finally {
+      database.exec("PRAGMA foreign_keys = ON;");
+    }
+  }
+  database.exec("CREATE INDEX IF NOT EXISTS idx_bookings_tier_id ON bookings(tier_id);");
 }

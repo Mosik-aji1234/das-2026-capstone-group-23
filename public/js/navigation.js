@@ -27,6 +27,8 @@ export async function renderAccountNavigation(container) {
     ? el("a", { className: "nav-account-link", href: "/organizer.html" }, "Organizer dashboard")
     : user.role === "attendee"
       ? el("a", { className: "nav-account-link", href: "/tickets.html" }, "My tickets")
+      : user.role === "staff"
+        ? el("a", { className: "nav-account-link", href: "/checkin.html" }, "Staff check-in")
       : null;
   const signOut = el("button", { className: "nav-signout", type: "button" }, "Sign out");
   signOut.addEventListener("click", () => {
