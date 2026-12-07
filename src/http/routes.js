@@ -1,8 +1,12 @@
 import { DomainError } from "../domain/errors.js";
 import { createDefaultRouter } from "./app.js";
+import { requireRole, requireUser } from "./guards.js";
+import { registerAuthRoutes } from "../routes/auth.js";
 import {
   addTier,
   createEvent,
+  getPublicEvent,
+  listOrganizerEvents,
   publishEvent,
   searchEvents,
   unpublishEvent,
@@ -10,17 +14,11 @@ import {
 import {
   cancelBooking,
   createBooking,
+  getBookingForUser,
+  listBookingsForUser,
   payBooking,
 } from "../services/bookingService.js";
-
-// Read the temporary caller id from the request headers.
-function userIdFrom(request) {
-  const userId = request.headers["x-user-id"];
-  if (typeof userId !== "string" || userId.trim() === "") {
-    throw new DomainError("AUTHENTICATION_REQUIRED", "Send an x-user-id header.");
-  }
-  return userId.trim();
-}
+import { requireTokenSecret } from "../lib/token.js";
 
 // Convert URL query parameters into the domain search criteria.
 function searchCriteria(url) {
@@ -48,65 +46,87 @@ function searchCriteria(url) {
   return { criteria, sortBy: query.get("sortBy") ?? "date" };
 }
 
-// Build all Build 4 API routes around injected persistence and payment services.
-export function createApiRouter({ repository, paymentGateway } = {}) {
+// Build authenticated API routes around the repository and mock payment gateway.
+export function createApiRouter({ repository, paymentGateway, tokenSecret } = {}) {
   if (!repository || typeof repository.getSnapshot !== "function"
     || typeof repository.saveEvent !== "function"
     || typeof repository.saveTier !== "function"
     || typeof repository.saveBooking !== "function"
+    || typeof repository.getUserById !== "function"
+    || typeof repository.getUserByEmail !== "function"
+    || typeof repository.createUser !== "function"
     || !paymentGateway || typeof paymentGateway.charge !== "function") {
-    throw new DomainError("VALIDATION", "The API needs a repository and payment gateway.");
+    throw new DomainError("VALIDATION", "The API needs a repository, account store, and payment gateway.");
   }
-
+  const secret = requireTokenSecret(tokenSecret);
   const router = createDefaultRouter();
+  registerAuthRoutes(router, { repository, tokenSecret: secret });
 
-  router.add("POST", "/api/events", async ({ body, request }) => ({
-    status: 201,
-    body: { event: await createEvent(repository, userIdFrom(request), body) },
-  }));
+  router.add("POST", "/api/events", async ({ body, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "organizer");
+    return { status: 201, body: { event: await createEvent(repository, user.id, body) } };
+  });
 
-  router.add("POST", "/api/events/:id/tiers", async ({ body, params, request }) => ({
-    status: 201,
-    body: { tier: await addTier(repository, userIdFrom(request), params.id, body) },
-  }));
+  router.add("POST", "/api/events/:id/tiers", async ({ body, params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "organizer");
+    return { status: 201, body: { tier: await addTier(repository, user.id, params.id, body) } };
+  });
 
-  router.add("POST", "/api/events/:id/publish", async ({ params, request }) => ({
-    status: 200,
-    body: { event: await publishEvent(repository, userIdFrom(request), params.id) },
-  }));
+  router.add("POST", "/api/events/:id/publish", async ({ params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "organizer");
+    return { status: 200, body: { event: await publishEvent(repository, user.id, params.id) } };
+  });
 
-  router.add("POST", "/api/events/:id/unpublish", async ({ params, request }) => ({
-    status: 200,
-    body: { event: await unpublishEvent(repository, userIdFrom(request), params.id) },
-  }));
+  router.add("POST", "/api/events/:id/unpublish", async ({ params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "organizer");
+    return { status: 200, body: { event: await unpublishEvent(repository, user.id, params.id) } };
+  });
+
+  router.add("GET", "/api/organizer/events", async ({ request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "organizer");
+    return { status: 200, body: { events: await listOrganizerEvents(repository, user.id) } };
+  });
 
   router.add("GET", "/api/events", async ({ url }) => {
     const { criteria, sortBy } = searchCriteria(url);
     return { status: 200, body: { events: await searchEvents(repository, criteria, sortBy) } };
   });
 
-  router.add("POST", "/api/bookings", async ({ body, request }) => ({
-    status: 201,
-    body: { booking: await createBooking(repository, userIdFrom(request), body) },
+  router.add("GET", "/api/events/:id", async ({ params }) => ({
+    status: 200,
+    body: { event: await getPublicEvent(repository, params.id) },
   }));
 
-  router.add("POST", "/api/bookings/:reference/pay", async ({ body, params, request }) => ({
-    status: 200,
-    body: await payBooking(
-      repository,
-      paymentGateway,
-      userIdFrom(request),
-      params.reference,
-      body ?? {},
-    ),
-  }));
+  router.add("POST", "/api/bookings", async ({ body, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 201, body: { booking: await createBooking(repository, user.id, body) } };
+  });
 
-  router.add("POST", "/api/bookings/:reference/cancel", async ({ params, request }) => ({
-    status: 200,
-    body: {
-      booking: await cancelBooking(repository, userIdFrom(request), params.reference),
-    },
-  }));
+  router.add("GET", "/api/bookings", async ({ request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 200, body: { bookings: await listBookingsForUser(repository, user.id) } };
+  });
+
+  router.add("GET", "/api/bookings/:reference", async ({ params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return { status: 200, body: { booking: await getBookingForUser(repository, user.id, params.reference) } };
+  });
+
+  router.add("POST", "/api/bookings/:reference/pay", async ({ body, params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return {
+      status: 200,
+      body: await payBooking(repository, paymentGateway, user.id, params.reference, body ?? {}),
+    };
+  });
+
+  router.add("POST", "/api/bookings/:reference/cancel", async ({ params, request }) => {
+    const user = requireRole(await requireUser(request, repository, secret), "attendee");
+    return {
+      status: 200,
+      body: { booking: await cancelBooking(repository, user.id, params.reference) },
+    };
+  });
 
   return router;
 }

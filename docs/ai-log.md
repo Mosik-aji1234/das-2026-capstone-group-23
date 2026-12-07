@@ -97,3 +97,23 @@
   UI uses a mock four-digit code: `4000` declines and `4242` succeeds; it never
   sends payment details to a server. Build 6 deliberately uses local sample
   data, so bookings reset when the page reloads and are not stored in SQLite.
+
+## Build 7: Login, roles, and a connected app
+**Name:** Moses Ajayi
+- **What I asked:** Add signup and login with salted password hashes and
+  expiring HS256 tokens, protect API routes by account role and ownership,
+  connect the website to the API, and add attendee and organizer pages.
+- **What came back:** Built-in `scrypt` password handling, signed bearer token
+  helpers, auth guards and endpoints, a user-table migration, organizer and
+  attendee ownership checks, a fetch-based browser API, session handling,
+  login, My Tickets, and Organizer Dashboard screens, plus auth and privacy
+  tests.
+- **What was wrong with it (or "nothing"), and what I changed:** Build 6 used
+  mock bookings with a browser-only countdown. The connected event page starts
+  its countdown when the API confirms a booking and calls the attendee-owned
+  cancellation endpoint when the timer expires. The user table was created in
+  Build 5 without account columns, so the connection now adds the Build 7
+  columns and unique email index when opening an existing database. The API
+  returns `NOT_FOUND` rather than `FORBIDDEN` for another attendee's booking so
+  the reference cannot be used to discover that booking. No external packages
+  or committed secrets were added; `AUTH_TOKEN_SECRET` is required at runtime.

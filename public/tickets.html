@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="View your event bookings.">
+    <title>My tickets · Ticketly</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/tickets.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ticketly home"><span class="brand-mark" aria-hidden="true">T</span> ticketly</a>
+      <nav aria-label="Main navigation"><a class="nav-link" href="/">Discover events</a></nav>
+      <div id="account-nav" class="account-nav"></div>
+    </header>
+    <main class="page-shell dashboard-page">
+      <p class="eyebrow">YOUR PLANS</p><h1>My tickets</h1>
+      <p id="tickets-status" class="loading-message" role="status" aria-live="polite">Loading your bookings…</p>
+      <div id="ticket-list" class="booking-list" aria-busy="true"></div>
+    </main>
+    <footer class="site-footer"><span>ticketly <span aria-hidden="true">·</span> Find your next thing.</span><span>Course capstone demo</span></footer>
+  </body>
+</html>

@@ -67,7 +67,7 @@ test("SQLite reservation allows one of fifty attendees to buy the last ticket", 
 
 // Open the real API on an unused local port.
 async function startApi(repository) {
-  const server = createApplication({ repository });
+  const server = createApplication({ repository, tokenSecret: "build-7-oversell-test-secret-at-least-32-bytes" });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -91,7 +91,17 @@ test("SQLite event and tier data remain available after an API server restart", 
     const first = await startApi(new SqliteRepository(databasePath));
     server = first.server;
     const baseUrl = "http://127.0.0.1:" + first.port;
-    const headers = { "Content-Type": "application/json", "x-user-id": "restart-organizer" };
+    const signupResponse = await fetch(baseUrl + "/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "restart-organizer@example.test", password: "password-1234", role: "organizer" }),
+    });
+    assert.equal(signupResponse.status, 201);
+    const signup = await signupResponse.json();
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + signup.token,
+    };
     const createdResponse = await fetch(baseUrl + "/api/events", {
       method: "POST",
       headers,

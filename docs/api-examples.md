@@ -1,114 +1,81 @@
-# Build 4 API examples
+# Authenticated API examples
 
-Start the server with `npm start`. These examples use `curl` in a POSIX
-shell. In PowerShell, use `curl.exe`. Replace each id/reference placeholder
-with the value returned by the preceding request.
+Start the server with the `AUTH_TOKEN_SECRET` environment variable set. These
+examples use `curl` in a POSIX shell; in PowerShell use `curl.exe`. Store the
+token values in shell variables for the current local session and do not commit
+them or place passwords or tokens in source files.
 
-Until Build 7 adds accounts, write requests identify the caller with
-`x-user-id`. The public event search does not require that header. Prices and
-the `maxPriceCents` query value are whole kobo; no card number is sent to the
-mock payment endpoint.
+All protected requests use `Authorization: Bearer <token>`. Public event search
+and event details do not require a token. Prices are whole kobo. The payment
+endpoint receives only the mock `decline` flag, never card details.
 
-## 1. Organizer creates a draft event
+## 1. Visitor creates an organizer account
+
+```sh
+curl -i -X POST http://localhost:3000/api/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"email":"organizer@example.test","password":"course-demo-password","role":"organizer"}'
+```
+
+Copy the returned token into `ORGANIZER_TOKEN`. Create a separate attendee
+account the same way with role `attendee`, then save its token as
+`ATTENDEE_TOKEN`.
+
+## 2. Organizer creates an event, adds a tier, and publishes it
 
 ```sh
 curl -i -X POST http://localhost:3000/api/events \
   -H "Content-Type: application/json" \
-  -H "x-user-id: organizer-1" \
+  -H "Authorization: Bearer $ORGANIZER_TOKEN" \
   -d '{"title":"Lagos Tech Meetup","city":"Lagos","venue":"Civic Centre","date":"2027-03-20"}'
 ```
 
-Copy the returned `event.id` as `EVENT_ID`.
-
-## 2. Organizer adds a ticket tier
+Copy the returned event id as `EVENT_ID`, then add a tier:
 
 ```sh
 curl -i -X POST "http://localhost:3000/api/events/$EVENT_ID/tiers" \
   -H "Content-Type: application/json" \
-  -H "x-user-id: organizer-1" \
-  -d '{"name":"General","priceKobo":500000,"capacity":3}'
+  -H "Authorization: Bearer $ORGANIZER_TOKEN" \
+  -d '{"name":"General","priceKobo":500000,"capacity":30}'
 ```
-
-Copy the returned `tier.id` as `TIER_ID`.
-
-## 3. Organizer publishes the event
 
 ```sh
 curl -i -X POST "http://localhost:3000/api/events/$EVENT_ID/publish" \
-  -H "x-user-id: organizer-1"
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
-## 4. Visitor or attendee searches public events
+## 3. Visitor searches public events
 
 ```sh
 curl -i "http://localhost:3000/api/events?q=tech&city=lagos&sortBy=date"
+curl -i "http://localhost:3000/api/events/$EVENT_ID"
 ```
 
-## 5. Attendee books tickets
+## 4. Attendee books, pays, and lists their own bookings
+
+Copy the returned tier id as `TIER_ID`.
 
 ```sh
 curl -i -X POST http://localhost:3000/api/bookings \
   -H "Content-Type: application/json" \
-  -H "x-user-id: attendee-1" \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN" \
   -d "{\"eventId\":\"$EVENT_ID\",\"tierId\":\"$TIER_ID\",\"quantity\":2}"
 ```
 
-Copy the returned `booking.reference` as `BOOKING_REFERENCE`.
-
-## 6. Attendee makes and cancels a second, unpaid booking
-
-This uses the final seat, then cancellation releases it again:
-
-```sh
-curl -i -X POST http://localhost:3000/api/bookings \
-  -H "Content-Type: application/json" \
-  -H "x-user-id: attendee-1" \
-  -d "{\"eventId\":\"$EVENT_ID\",\"tierId\":\"$TIER_ID\",\"quantity\":1}"
-```
-
-Copy its returned `booking.reference` as `UNPAID_REFERENCE`.
-
-```sh
-curl -i -X POST "http://localhost:3000/api/bookings/$UNPAID_REFERENCE/cancel" \
-  -H "x-user-id: attendee-1"
-```
-
-## 7. Attendee pays with the successful mock outcome
-
-The mock uses a boolean `decline` option instead of receiving card data.
+Copy the returned booking reference as `BOOKING_REFERENCE`. The mock payment
+does not receive or store a card number:
 
 ```sh
 curl -i -X POST "http://localhost:3000/api/bookings/$BOOKING_REFERENCE/pay" \
   -H "Content-Type: application/json" \
-  -H "x-user-id: attendee-1" \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN" \
   -d '{"decline":false}'
 ```
 
-## 8. Attendee retries after a declined mock payment
-
-Create one more booking for the seat released above, then save its reference as
-`RETRY_REFERENCE`. The first payment attempt declines and leaves it pending:
-
 ```sh
-curl -i -X POST http://localhost:3000/api/bookings \
-  -H "Content-Type: application/json" \
-  -H "x-user-id: attendee-1" \
-  -d "{\"eventId\":\"$EVENT_ID\",\"tierId\":\"$TIER_ID\",\"quantity\":1}"
+curl -i http://localhost:3000/api/bookings \
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
-```sh
-curl -i -X POST "http://localhost:3000/api/bookings/$RETRY_REFERENCE/pay" \
-  -H "Content-Type: application/json" \
-  -H "x-user-id: attendee-1" \
-  -d '{"decline":true}'
-```
-
-Retry with `{"decline":false}` and the same reference to confirm the booking.
-
-## 9. Organizer unpublishes the event
-
-```sh
-curl -i -X POST "http://localhost:3000/api/events/$EVENT_ID/unpublish" \
-  -H "x-user-id: organizer-1"
-```
-
+The attendee can only list or read their own bookings. An attempt to read
+another attendee's reference returns `NOT_FOUND`.

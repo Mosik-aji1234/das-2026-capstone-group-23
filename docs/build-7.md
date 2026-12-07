@@ -37,7 +37,7 @@ S02 to S04 get organizer screens, with the criteria from Build 2.
 
 - **Given** attendee A has a booking
   **When** attendee B asks for it
-  **Then** the request is rejected with `FORBIDDEN`.
+  **Then** the request is rejected with `NOT_FOUND`, so the reference does not reveal whether the booking exists.
 - **Given** an attendee
   **When** they ask for the list of bookings
   **Then** only their own bookings are returned.
@@ -109,3 +109,23 @@ and any rule from this prompt that you were unsure about.
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
 
 [All milestones](milestones.md) · [Build 6](build-6.md) · [Build 8](build-8.md)
+
+## Run Build 7
+
+In PowerShell, set a random token secret in the current terminal session, then
+start the server. The secret is not saved to a file or printed:
+
+```powershell
+$secretBytes = New-Object byte[] 32
+$randomSource = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$randomSource.GetBytes($secretBytes)
+$env:AUTH_TOKEN_SECRET = [Convert]::ToBase64String($secretBytes)
+$randomSource.Dispose()
+npm start
+```
+
+Open `http://localhost:3000`, sign up as an organizer, and use the Organizer
+dashboard to create, tier, and publish an event. Then sign out, sign up as an
+attendee, and book/pay from the event page. Reusing the same environment secret
+between server restarts keeps existing sessions valid; generating a new one
+logs all current sessions out. Run `npm test` for the auth and access checks.

@@ -11,6 +11,34 @@ export class MemoryRepository {
   #tiers = new Map();
   #bookings = new Map();
   #bookingReferences = new Map();
+  #users = new Map();
+
+  // Create an account in the in-memory repository for API tests.
+  async createUser(user) {
+    if ([...this.#users.values()].some((saved) => saved.email === user.email)) {
+      throw new DomainError("EMAIL_TAKEN", "An account with this email already exists.");
+    }
+    this.#users.set(user.id, copy(user));
+    return copy(user);
+  }
+
+  // Find an in-memory account by email.
+  async getUserByEmail(email) {
+    const user = [...this.#users.values()].find((saved) => saved.email === email);
+    return user ? copy(user) : null;
+  }
+
+  // Find an in-memory account by id.
+  async getUserById(id) {
+    const user = this.#users.get(id);
+    return user ? copy(user) : null;
+  }
+
+  // Keep compatibility with services that create temporary domain users.
+  async ensureUser(id) {
+    if (!this.#users.has(id)) this.#users.set(id, { id, email: null, role: null });
+    return id;
+  }
 
   // Find an event by id, or return null when it does not exist.
   async getEvent(id) {

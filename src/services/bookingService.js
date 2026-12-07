@@ -10,7 +10,7 @@ import { loadDomainStore } from "./domainStore.js";
 // Require the temporary caller identity used until login arrives in Build 7.
 function requireUserId(userId) {
   if (typeof userId !== "string" || userId.trim() === "") {
-    throw new DomainError("AUTHENTICATION_REQUIRED", "Send an x-user-id header.");
+    throw new DomainError("UNAUTHENTICATED", "A signed-in account is required.");
   }
   return userId.trim();
 }
@@ -20,7 +20,7 @@ async function requireOwnedBooking(repository, userId, reference) {
   const booking = await repository.getBookingByReference(reference);
   if (!booking) throw new DomainError("NOT_FOUND", "Booking " + reference + " was not found.");
   if (booking.userId !== userId) {
-    throw new DomainError("FORBIDDEN", "Only the attendee who made this booking can change it.");
+    throw new DomainError("NOT_FOUND", "Booking " + reference + " was not found.");
   }
   return booking;
 }
@@ -91,4 +91,21 @@ export async function cancelBooking(repository, userId, reference) {
   }
   await repository.saveTier(store.tiers.get(cancelled.tierId));
   return repository.saveBooking(cancelled);
+}
+
+// Return booking summaries for one attendee, with event and ticket labels.
+export async function listBookingsForUser(repository, userId) {
+  const bookings = await repository.listBookings();
+  const events = new Map((await repository.listEvents()).map((event) => [event.id, event]));
+  const tiers = new Map((await repository.listTiers()).map((tier) => [tier.id, tier]));
+  return bookings.filter((booking) => booking.userId === userId).map((booking) => ({
+    ...booking,
+    eventTitle: events.get(booking.eventId)?.title ?? "Event no longer available",
+    tierName: tiers.get(booking.tierId)?.name ?? "Ticket",
+  }));
+}
+
+// Find a booking only when the requesting attendee owns it.
+export async function getBookingForUser(repository, userId, reference) {
+  return requireOwnedBooking(repository, userId, reference);
 }

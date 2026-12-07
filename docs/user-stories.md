@@ -202,3 +202,28 @@ available tickets, and complete a simulated checkout without a real payment.
   mock payment.
 - Sold-out tiers cannot be booked; a declined mock payment leaves checkout
   open for another attempt.
+
+## Build 7: Login, roles, and a connected app
+
+Visitors can create an account or log in. Attendees see only their own
+bookings, and organizers manage only the events they created. The browser now
+uses the real API for account, event, booking, and payment actions.
+
+| ID | Role | What they do in this phase | What they achieve |
+|---|---|---|---|
+| S01 | Visitor | Signs up as an attendee, organizer, or staff member, or logs in with an existing account. | Receives a signed login session; passwords are stored as salted hashes. |
+| S13 | Attendee | Opens the My Tickets page, reads or cancels their booking. | Sees only their own bookings; other attendees' booking references are hidden. |
+| S02 | Organizer | Creates an event from the organizer dashboard. | Gets a saved draft associated with their account. |
+| S03 | Organizer | Adds ticket tiers with whole-kobo prices and capacity. | Configures ticket choices for their own draft event. |
+| S04 | Organizer | Publishes or unpublishes their event. | Controls whether it appears in public event search. |
+| S05 | Visitor | Searches and filters public events. | Finds an event without needing an account. |
+| S06–S07 | Attendee | Books tickets and pays with the mock payment flow. | Uses API-backed bookings and can retry a declined mock payment. |
+
+### Build 7 definition of done
+
+- In the browser, an organizer can sign up, create an event, add a tier, and
+  publish it; an attendee can sign up separately, book it, and pay.
+- Attendees cannot read one another's bookings, and organizers cannot edit
+  another organizer's events.
+- `npm test` covers signup/login, bad and expired tokens, wrong-role requests,
+  and private booking access.
