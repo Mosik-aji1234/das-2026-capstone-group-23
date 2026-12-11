@@ -135,11 +135,26 @@ export async function createEvent(details) {
   return request("/api/events", { method: "POST", body: details });
 }
 
+// Edit a draft event owned by the signed-in organizer.
+export async function editEvent(eventId, details) {
+  return request("/api/events/" + encodeURIComponent(eventId), {
+    method: "PATCH", body: details,
+  });
+}
+
 // Add a ticket tier to an organizer-owned draft event.
 export async function addTier(eventId, details) {
   return request("/api/events/" + encodeURIComponent(eventId) + "/tiers", {
     method: "POST", body: details,
   });
+}
+
+// Edit an existing tier on a draft event owned by the signed-in organizer.
+export async function editTier(eventId, tierId, details) {
+  return request(
+    "/api/events/" + encodeURIComponent(eventId) + "/tiers/" + encodeURIComponent(tierId),
+    { method: "PATCH", body: details },
+  );
 }
 
 // Publish an organizer-owned event once it has at least one ticket tier.

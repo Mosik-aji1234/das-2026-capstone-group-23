@@ -118,6 +118,19 @@
   the reference cannot be used to discover that booking. No external packages
   or committed secrets were added; `AUTH_TOKEN_SECRET` is required at runtime.
 
+## Build 7: Draft editing and separate authentication screens
+**Name:** Micheal Obebe
+- **What I asked:** Let organizers edit draft event details and ticket tiers,
+  and separate login and signup into dedicated browser pages.
+- **What came back:** Owner-checked PATCH and PUT endpoints for draft events
+  and tiers, organizer dashboard edit forms, a dedicated signup page, and login
+  and signup navigation that preserves the requested next page.
+- **What was wrong with it (or "nothing"), and what I changed:** The first
+  login implementation rendered both forms on one page, and the organizer
+  dashboard could only add tiers. I separated the pages and added draft-only
+  edit behavior. Tier capacity updates are rejected when they would fall below
+  already-sold inventory. No unresolved product rules remain.
+
 ## Build 8: Refunds, waitlists, and expiry
 **Name:** Moses Ajayi
 - **What I asked:** Implement the Build 8 refund policy and paid cancellation,
@@ -156,3 +169,5 @@
   timestamp column, so I added a preserving migration. No real secrets or
   outside packages were added; the two signing secrets are separately required
   at runtime.
+
+

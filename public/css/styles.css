@@ -155,6 +155,8 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .stack-form { display: grid; gap: 15px; }
 .stack-form .button { justify-self: start; min-width: 125px; }
 .stack-form select { min-height: 43px; padding: 0 12px; color: var(--ink); background: #fbfcfa; border: 1px solid #dce3dd; border-radius: 7px; }
+.auth-switch { margin: 18px 0 0; color: var(--muted); font-size: .82rem; }
+.auth-switch a { color: var(--green-dark); font-weight: 700; }
 .form-message { margin: 0; padding: 10px 12px; border-radius: 7px; font-size: .78rem; }
 .form-message.error { color: #842d24; background: #fae4df; }
 .form-message.success { color: #155b43; background: #dceee6; }

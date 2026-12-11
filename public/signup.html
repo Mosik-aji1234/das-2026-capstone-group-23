@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create a Ticketly account.">
+    <title>Sign up · Ticketly</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/auth.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ticketly home"><span class="brand-mark" aria-hidden="true">T</span> ticketly</a>
+      <nav aria-label="Main navigation"><a class="nav-link" href="/">Discover events</a></nav>
+      <span class="demo-tag">COURSE DEMO</span>
+    </header>
+    <main class="page-shell auth-page">
+      <a class="back-link" href="/">← Back to events</a>
+      <div class="section-heading"><div><p class="eyebrow">YOUR NEXT GOOD THING</p><h1>Create your account.</h1></div></div>
+      <p class="auth-intro">Join Ticketly to book tickets or manage your events.</p>
+      <div class="auth-grid">
+        <section class="auth-card" aria-labelledby="signup-title">
+          <h2 id="signup-title">Sign up</h2>
+          <form id="signup-form" class="stack-form">
+            <div class="field"><label for="signup-email">Email</label><input id="signup-email" name="email" type="email" autocomplete="email" required></div>
+            <div class="field"><label for="signup-password">Password (at least 8 characters)</label><input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+            <div class="field"><label for="signup-role">Account role</label><select id="signup-role" name="role" required><option value="attendee">Attendee</option><option value="organizer">Organizer</option><option value="staff">Staff</option></select></div>
+            <button class="button button-primary" type="submit">Sign up</button>
+            <p id="signup-message" class="form-message" role="status" aria-live="polite" hidden></p>
+          </form>
+          <p class="auth-switch">Already have an account? <a href="/login.html">Log in</a></p>
+        </section>
+      </div>
+      <aside class="demo-note"><span aria-hidden="true">✳</span><p><strong>Keep your account safe</strong> Passwords are stored as salted hashes. Do not reuse a real password for this course demo.</p></aside>
+    </main>
+    <footer class="site-footer"><span>ticketly <span aria-hidden="true">·</span> Find your next thing.</span><span>Course capstone demo</span></footer>
+  </body>
+</html>

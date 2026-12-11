@@ -274,6 +274,61 @@ test("API enforces roles, event ownership, and private attendee booking access",
   assert.deepEqual((await request(port, "GET", "/api/events")).body.events, []);
 });
 
+test("organizers can edit their draft events and tiers", async (t) => {
+  const repository = new MemoryRepository();
+  const port = await startApi(t, { repository });
+  const organizer = await account(port, "draft-owner@example.test", "organizer");
+  const otherOrganizer = await account(port, "draft-other@example.test", "organizer");
+
+  const created = await request(port, "POST", "/api/events", {
+    token: organizer,
+    body: eventDetails("Editable event"),
+  });
+  const event = created.body.event;
+
+  const foreignEventEdit = await request(port, "PATCH", "/api/events/" + event.id, {
+    token: otherOrganizer,
+    body: { title: "Not allowed", city: "Lagos", venue: "Hall", date: "2030-05-01" },
+  });
+  assertApiError(foreignEventEdit, 403, "FORBIDDEN");
+
+  const editedEvent = await request(port, "PATCH", "/api/events/" + event.id, {
+    token: organizer,
+    body: { title: "Renamed event", city: "Abuja", venue: "New Hall", date: "2030-05-02" },
+  });
+  assert.equal(editedEvent.statusCode, 200);
+  assert.equal(editedEvent.body.event.title, "Renamed event");
+
+  const added = await request(port, "POST", "/api/events/" + event.id + "/tiers", {
+    token: organizer,
+    body: { name: "General", priceKobo: 500000, capacity: 3 },
+  });
+  const tier = added.body.tier;
+
+  const foreignTierEdit = await request(port, "PATCH",
+    "/api/events/" + event.id + "/tiers/" + tier.id, {
+      token: otherOrganizer,
+      body: { name: "VIP", priceKobo: 900000, capacity: 5 },
+    });
+  assertApiError(foreignTierEdit, 403, "FORBIDDEN");
+
+  const editedTier = await request(port, "PATCH",
+    "/api/events/" + event.id + "/tiers/" + tier.id, {
+      token: organizer,
+      body: { name: "Early Bird", priceKobo: 450000, capacity: 5 },
+    });
+  assert.equal(editedTier.statusCode, 200);
+  assert.equal(editedTier.body.tier.name, "Early Bird");
+  assert.equal(editedTier.body.tier.priceKobo, 450000);
+  assert.equal(editedTier.body.tier.capacity, 5);
+
+  await request(port, "POST", "/api/events/" + event.id + "/publish", { token: organizer });
+  assertApiError(await request(port, "PATCH", "/api/events/" + event.id, {
+    token: organizer,
+    body: { title: "Too late", city: "Abuja", venue: "Hall", date: "2030-05-03" },
+  }), 409, "INVALID_STATE");
+});
+
 test("Build 8 API previews refunds, offers a freed seat, and accepts the waitlist offer", async (t) => {
   const repository = new MemoryRepository();
   const clock = { now: () => new Date("2030-01-01T00:00:00.000Z") };

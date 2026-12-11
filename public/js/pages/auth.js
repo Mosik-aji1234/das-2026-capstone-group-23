@@ -50,15 +50,30 @@ function connectForm(form, messageNode, action, loadingText) {
   });
 }
 
-connectForm(
-  document.querySelector("#login-form"),
-  document.querySelector("#login-message"),
-  login,
-  "Logging in…",
-);
-connectForm(
-  document.querySelector("#signup-form"),
-  document.querySelector("#signup-message"),
-  signup,
-  "Creating account…",
-);
+const loginForm = document.querySelector("#login-form");
+if (loginForm) {
+  const signupLink = document.querySelector(".auth-switch a");
+  if (signupLink && nextPage) {
+    signupLink.href = "/signup.html?next=" + encodeURIComponent(nextPage);
+  }
+  connectForm(
+    loginForm,
+    document.querySelector("#login-message"),
+    login,
+    "Logging in…",
+  );
+}
+
+const signupForm = document.querySelector("#signup-form");
+if (signupForm) {
+  const loginLink = document.querySelector(".auth-switch a");
+  if (loginLink && nextPage) {
+    loginLink.href = "/login.html?next=" + encodeURIComponent(nextPage);
+  }
+  connectForm(
+    signupForm,
+    document.querySelector("#signup-message"),
+    signup,
+    "Creating account…",
+  );
+}
