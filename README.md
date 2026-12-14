@@ -16,6 +16,7 @@ role or contribution if useful.
 |---|---|
 | Moses Ajayi | Lead (active) |
 | Abdulhamid Salisu  | Co-lead (active) |
+| Micheal Obebe  |  Co-lead (active)  |
 | Ezeh Collins Chibuike | Partially active |
 | Balikis Gbemi Balogun | partially active |
 | Emmanuel Ezekulie | inactive |
@@ -25,7 +26,6 @@ role or contribution if useful.
 | Greatest George Evanson | inactive |
 | ifeychukwu244 | inactive |
 | Joshua Babarinde | inactive |
-| Micheal Obebe | inactive |
 | Musa Oluwatimilehin Godspower | inactive |
 | Oge Oluwaseun Israel | inactive |
 | Oluwadamilola Abiodun | inactive |
