@@ -84,17 +84,40 @@ function renderBooking(booking) {
     const canvas = el("canvas", { className: "ticket-qr" });
     try {
       renderQrCode(canvas, booking.ticketCode);
+      const ticketCode = el("code", { className: "ticket-code" }, booking.ticketCode);
+      const copyButton = el("button", { className: "button button-secondary ticket-code-copy", type: "button" },
+        "Copy ticket code");
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(booking.ticketCode);
+          copyButton.textContent = "Copied";
+          window.setTimeout(() => { copyButton.textContent = "Copy ticket code"; }, 1500);
+        } catch {
+          copyButton.textContent = "Select code to copy";
+          const selection = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(ticketCode);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      });
       details.append(el("div", { className: "ticket-qr-panel" }, [
         el("span", {}, "Show this code at the event entrance"),
         canvas,
+        el("span", {}, "Ticket code"),
+        ticketCode,
+        copyButton,
       ]));
     } catch {
       details.append(el("p", { className: "payment-message error" }, "The ticket code could not be displayed."));
     }
   }
 
-  if (booking.status === "pending") actions.append(renderPaymentForm(booking));
-  if (booking.status === "pending" || booking.status === "paid") {
+  if (booking.status === "paid" && booking.eventExpired) {
+    actions.append(el("span", { className: "no-show", role: "text" }, "No show"));
+  }
+  if (booking.status === "pending" && !booking.eventExpired) actions.append(renderPaymentForm(booking));
+  if (booking.status === "pending" && !booking.eventExpired) {
     const cancel = el("button", { className: "button button-text", type: "button" },
       booking.status === "paid" ? "Cancel and request refund" : "Cancel booking");
     cancel.addEventListener("click", async () => {

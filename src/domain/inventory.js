@@ -1,6 +1,7 @@
 import { DomainError } from "./errors.js";
 import { newId, newReference } from "./ids.js";
 import { Queue } from "./waitlistQueue.js";
+import { isEventExpired } from "./refundPolicy.js";
 
 // Create the in-memory collections used by the terminal Build 1 domain.
 export function createStore() {
@@ -147,7 +148,7 @@ export function listEventSummaries(store, options = {}) {
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw new DomainError("VALIDATION", "List options must be an object.");
   }
-  const { publishedOnly = true } = options;
+  const { publishedOnly = true, now = new Date() } = options;
   if (typeof publishedOnly !== "boolean") {
     throw new DomainError("VALIDATION", "publishedOnly must be true or false.");
   }
@@ -174,7 +175,9 @@ export function listEventSummaries(store, options = {}) {
       city: event.city,
       venue: event.venue,
       date: event.date,
-      status: event.status,
+      status: event.status === "published" && isEventExpired(event.date, now)
+        ? "expired"
+        : event.status,
       tiers,
       totalAvailable: tiers.reduce((total, tier) => total + tier.available, 0),
     });

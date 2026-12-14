@@ -171,6 +171,45 @@
   samples idempotently while preserving existing events. No external packages
   or secrets were added.
 
+## *Prompt 2:* Staff check-in QR code issue.
+**Name:** Micheal Obebe
+- **What I asked:** Diagnose why a staff member sees "Ticket code is invalid"
+  when scanning or pasting an attendee ticket code. Fix the check-in flow so
+  staff use the exact signed ticket token rather than confusing it with the
+  visible booking reference.
+- **What came back:** The paid-ticket screen showed the QR code and booking
+  reference, but did not clearly display or expose the signed ticket token that
+  the `/api/checkin` endpoint verifies. The check-in page also only trimmed the
+  pasted code, while the QR scanner supplied the signed token directly.
+- **What was wrong with it (or "nothing"), and what I changed:** The
+  implementation was correct for QR verification but unclear for manual entry:
+  the signed token and the `ET-...` booking reference are different values.
+  I added the signed ticket code beneath each paid-ticket QR code, added a copy
+  button, clarified the staff check-in label and instructions, and normalized
+  pasted whitespace before sending the code to the API. The existing signed
+  token verification and check-in tests did not need to be changed.
+
+## *Prompt 3:* Expired events, no-show bookings, and forged QR tests
+**Name:** Micheal Obebe
+- **What I asked:** When an event date has passed, prevent attendees from
+  booking or viewing the event as available, show the event as expired in
+  lists, and replace "Cancel and request refund" with a red, non-clickable
+  "No show" for paid past-event tickets. Diagnose and solve a failing staff
+  forged-ticket test.
+- **What came back:** An expiry helper for date-only and timestamp event dates,
+  expired status in event summaries, API checks for booking, payment and paid
+  cancellation, disabled expired-event controls, a red no-show label, a hardened
+  forged-ticket fixture, and canonical Base64URL-signature validation.
+- **What was wrong with it (or "nothing"), and what I changed:** The pure
+  inventory and older search tests must remain reusable with historical fixture
+  dates, so I kept the inventory domain compatible and enforced current-date
+  expiry in the booking and event services and API instead. The forged-ticket
+  assertion had modified the last Base64URL signature character; unused padding
+  bits can make that character decode to the same signature bytes. I changed
+  the test to alter a meaningful signature character and added canonical
+  encoding validation so non-canonical signatures are rejected. All 60 tests
+  pass.
+
 ## Build 9: QR check-in, CI, security, and demo-ready
 **Name:** Moses Ajayi
 - **What I asked:** Add private signed ticket QR codes, staff-only check-in,
