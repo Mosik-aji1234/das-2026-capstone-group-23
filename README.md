@@ -15,17 +15,17 @@ role or contribution if useful.
 | Participant name | Role or contribution |
 |---|---|
 | Moses Ajayi | Lead (active) |
-| Abdulhamid Salisu  | Co-lead (active) |
-| Balikis Gbemi Balogun | inactive |
+| Abdulhamid Salisu  | (active) |
+| Balikis Gbemi Balogun | partially active |
+| Ezeh Collins Chibuike | Partially active |
+| Micheal Obebe | partially active |
 | Emmanuel Ezekulie | inactive |
-| Ezeh Collins Chibuike | inactive |
 | Akinntayo Temiloluwa | inactive |
 | Akinola Stephen | inactive |
 | Arogunjo Oluwalase David | inactive |
 | Greatest George Evanson | inactive |
 | ifeychukwu244 | inactive |
 | Joshua Babarinde | inactive |
-| Micheal Obebe | inactive |
 | Musa Oluwatimilehin Godspower | inactive |
 | Oge Oluwaseun Israel | inactive |
 | Oluwadamilola Abiodun | inactive |
