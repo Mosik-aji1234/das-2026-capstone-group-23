@@ -50,7 +50,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .eyebrow { margin: 0 0 13px; color: var(--green); font-size: .68rem; letter-spacing: .16em; font-weight: 700; }
 .hero .eyebrow { color: #a9d4bd; }
 h1, h2, h3, p { margin-top: 0; }
-h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
+h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .hero h1 { font-size: clamp(3.1rem, 7vw, 5rem); line-height: .98; letter-spacing: -.075em; margin: 0 0 20px; }
 .hero h1 span { color: #abd4b7; }
 .hero-text { max-width: 410px; margin: 0; color: #d1e3d8; line-height: 1.65; font-size: .98rem; }
@@ -59,8 +59,7 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .hero-stamp span { font-size: .6rem; letter-spacing: .17em; }
 .hero-stamp strong { color: #b7e0c4; font: 700 1.35rem "Space Grotesk", sans-serif; }
 
-.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
-.section-heading .eyebrow { margin-bottom: 7px; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
 .section-heading h2 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1; margin: 0; letter-spacing: -.055em; }
 .result-count { margin: 0 0 3px; color: var(--muted); font-size: .87rem; }
 .filter-panel { display: grid; grid-template-columns: minmax(185px, 1.7fr) minmax(112px, 1fr) minmax(125px, 1fr) minmax(105px, 1fr) repeat(2, minmax(130px, 1fr)); align-items: end; gap: 13px; margin-bottom: 26px; padding: 19px; background: var(--white); border: 1px solid var(--line); border-radius: 13px; }
@@ -149,12 +148,15 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .auth-page .section-heading { margin-bottom: 10px; }
 .auth-page h1, .dashboard-page h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.065em; }
 .auth-intro { color: var(--muted); }
+.auth-intro #auth-rotating-text { display: inline-block; min-height: 1.5em; color: var(--green-dark); font-weight: 700; }
 .auth-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; margin-top: 28px; }
 .auth-card { padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
 .auth-card h2 { margin: 0 0 19px; font-size: 1.35rem; letter-spacing: -.04em; }
 .stack-form { display: grid; gap: 15px; }
 .stack-form .button { justify-self: start; min-width: 125px; }
 .stack-form select { min-height: 43px; padding: 0 12px; color: var(--ink); background: #fbfcfa; border: 1px solid #dce3dd; border-radius: 7px; }
+.auth-switch { margin: 18px 0 0; color: var(--muted); font-size: .82rem; }
+.auth-switch a { color: var(--green-dark); font-weight: 700; }
 .form-message { margin: 0; padding: 10px 12px; border-radius: 7px; font-size: .78rem; }
 .form-message.error { color: #842d24; background: #fae4df; }
 .form-message.success { color: #155b43; background: #dceee6; }
@@ -184,6 +186,8 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .status-pending { color: #795010; background: #fff0cd; }
 .status-cancelled { color: #77514b; background: #eee5e2; }
 .status-refunded { color: #315c79; background: #e4f1fa; }
+.no-show { display: inline-block; padding: 6px 10px; border-radius: 99px; color: #842d24; background: #fae4df; font-size: .68rem; font-weight: 700; text-transform: uppercase; }
+.expired-link { color: var(--danger); font-size: .78rem; font-weight: 700; }
 .booking-details { flex: 1; }
 .booking-details .eyebrow { margin: 0 0 7px; }
 .booking-details p { margin-bottom: 6px; }
@@ -196,6 +200,8 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .inline-payment .payment-message { flex-basis: 100%; }
 .ticket-qr-panel { display: flex; align-items: start; flex-direction: column; gap: 8px; margin-top: 18px; color: var(--muted); font-size: .78rem; }
 .ticket-qr { display: block; width: 246px; max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid #dce3dd; }
+.ticket-code { max-width: 100%; overflow-wrap: anywhere; padding: 8px 10px; border-radius: 6px; background: #f4f7f5; color: #183027; font-size: .72rem; user-select: all; }
+.ticket-code-copy { min-height: 34px; padding: 7px 12px; }
 .checkin-page { max-width: 760px; }
 .checkin-form { display: grid; gap: 18px; margin-top: 28px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: white; }
 .checkin-form textarea { width: 100%; min-height: 84px; padding: 12px; border: 1px solid #dce3dd; border-radius: 7px; font: 500 .9rem "DM Sans", sans-serif; resize: vertical; }
@@ -249,5 +255,5 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }

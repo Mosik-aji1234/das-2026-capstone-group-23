@@ -1,6 +1,7 @@
 import { DomainError } from "./errors.js";
 import { newId, newReference } from "./ids.js";
 import { Queue } from "./waitlistQueue.js";
+import { isEventExpired } from "./refundPolicy.js";
 
 // Create the in-memory collections used by the terminal Build 1 domain.
 export function createStore() {
@@ -98,6 +99,29 @@ export function createEvent(store, details) {
   return event;
 }
 
+// Edit the details of a draft event.
+export function editEvent(store, eventId, details) {
+  requireStore(store);
+  const event = findEvent(store, requireText(eventId, "Event id"));
+  if (event.status !== "draft") {
+    throw new DomainError("INVALID_STATE", "Only draft events can be edited.");
+  }
+  if (!details || typeof details !== "object" || Array.isArray(details)) {
+    throw new DomainError("VALIDATION", "Event details are required.");
+  }
+
+  event.title = requireText(details.title, "Event title");
+  event.city = requireText(details.city, "Event city");
+  event.venue = requireText(details.venue, "Event venue");
+  event.date = requireText(details.date, "Event date");
+  if (!isValidIsoDate(event.date)) {
+    throw new DomainError("VALIDATION", "Event date must be a real ISO date or timestamp.");
+  }
+  return event;
+}
+
+export const updateEvent = editEvent;
+
 // Publish an event only after its organizer has added at least one ticket tier.
 export function publishEvent(store, eventId) {
   requireStore(store);
@@ -124,7 +148,7 @@ export function listEventSummaries(store, options = {}) {
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw new DomainError("VALIDATION", "List options must be an object.");
   }
-  const { publishedOnly = true } = options;
+  const { publishedOnly = true, now = new Date() } = options;
   if (typeof publishedOnly !== "boolean") {
     throw new DomainError("VALIDATION", "publishedOnly must be true or false.");
   }
@@ -151,7 +175,9 @@ export function listEventSummaries(store, options = {}) {
       city: event.city,
       venue: event.venue,
       date: event.date,
-      status: event.status,
+      status: event.status === "published" && isEventExpired(event.date, now)
+        ? "expired"
+        : event.status,
       tiers,
       totalAvailable: tiers.reduce((total, tier) => total + tier.available, 0),
     });
@@ -186,6 +212,35 @@ export function addTier(store, eventId, details) {
   store.waitlists.set(tier.id, new Queue());
   return tier;
 }
+
+// Edit one ticket tier while its event remains a draft.
+export function editTier(store, eventId, tierId, details) {
+  requireStore(store);
+  const event = findEvent(store, requireText(eventId, "Event id"));
+  if (event.status !== "draft") {
+    throw new DomainError("INVALID_STATE", "Ticket tiers can only be edited on draft events.");
+  }
+  const tier = findTier(store, event, requireText(tierId, "Tier id"));
+  if (!details || typeof details !== "object" || Array.isArray(details)) {
+    throw new DomainError("VALIDATION", "Ticket tier details are required.");
+  }
+
+  const name = requireText(details.name, "Tier name");
+  if (!Number.isSafeInteger(details.priceKobo) || details.priceKobo < 0) {
+    throw new DomainError("VALIDATION", "Ticket price must be a whole number of kobo.");
+  }
+  requirePositiveInteger(details.capacity, "Ticket capacity");
+  if (details.capacity < tier.sold) {
+    throw new DomainError("INVALID_STATE", "Ticket capacity cannot be less than the number already sold.");
+  }
+
+  tier.name = name;
+  tier.priceKobo = details.priceKobo;
+  tier.capacity = details.capacity;
+  return tier;
+}
+
+export const updateTier = editTier;
 
 // Reserve tickets only after all inputs and capacity have passed validation.
 export function bookTickets(store, details) {

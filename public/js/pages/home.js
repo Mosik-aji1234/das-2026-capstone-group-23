@@ -22,11 +22,14 @@ async function fillCityOptions() {
 function eventCard(event, index) {
   const ticketsLeft = event.totalAvailable;
   const lowestPrice = Math.min(...event.tiers.map((tier) => tier.priceKobo));
+  const expired = event.status === "expired";
   const art = el("div", { className: "event-art theme-" + ["green", "orange", "blue", "lilac"][index % 4] }, [
     el("span", { className: "art-index", "aria-hidden": "true" }, String(index + 1).padStart(2, "0")),
     el("span", { className: "art-kind" }, event.kind ?? "Event"),
   ]);
-  const detailsLink = el("a", {
+  const detailsLink = expired
+    ? el("span", { className: "expired-link" }, "Expired")
+    : el("a", {
     className: "event-link",
     href: "/event.html?id=" + encodeURIComponent(event.id),
   }, ["View event ", el("span", { "aria-hidden": "true" }, "↗")]);
@@ -44,8 +47,8 @@ function eventCard(event, index) {
           el("span", { className: "price-caption" }, "Tickets from"),
           el("span", { className: "event-price" }, formatMoney(lowestPrice)),
           el("p", {
-            className: "event-availability" + (ticketsLeft === 0 ? " sold-out" : ""),
-          }, ticketsLeft === 0 ? "Sold out" : ticketsLeft + " tickets left"),
+            className: "event-availability" + (ticketsLeft === 0 || expired ? " sold-out" : ""),
+          }, expired ? "Expired" : ticketsLeft === 0 ? "Sold out" : ticketsLeft + " tickets left"),
         ]),
         detailsLink,
       ]),

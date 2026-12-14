@@ -2,6 +2,8 @@ import { DomainError } from "../domain/errors.js";
 import {
   addTier as addDomainTier,
   createEvent as createDomainEvent,
+  editEvent as editDomainEvent,
+  editTier as editDomainTier,
   listEventSummaries,
   publishEvent as publishDomainEvent,
   unpublishEvent as unpublishDomainEvent,
@@ -33,6 +35,19 @@ export async function createEvent(repository, userId, details) {
   return repository.saveEvent(event);
 }
 
+// Edit a draft event owned by the signed-in organizer.
+export async function editEvent(repository, userId, eventId, details) {
+  const organizerId = requireUserId(userId);
+  const store = await loadDomainStore(repository);
+  const event = store.events.get(eventId);
+  if (!event) throw new DomainError("NOT_FOUND", `Event ${eventId} was not found.`);
+  requireOrganizer(event, organizerId);
+  const edited = editDomainEvent(store, eventId, details);
+  return repository.saveEvent(edited);
+}
+
+export const updateEvent = editEvent;
+
 // Add a ticket tier to an organizer's draft event.
 export async function addTier(repository, userId, eventId, details) {
   const organizerId = requireUserId(userId);
@@ -48,6 +63,19 @@ export async function addTier(repository, userId, eventId, details) {
   await repository.saveEvent(event);
   return repository.saveTier(tier);
 }
+
+// Edit a tier owned by the organizer, while the event is still a draft.
+export async function editTier(repository, userId, eventId, tierId, details) {
+  const organizerId = requireUserId(userId);
+  const store = await loadDomainStore(repository);
+  const event = store.events.get(eventId);
+  if (!event) throw new DomainError("NOT_FOUND", `Event ${eventId} was not found.`);
+  requireOrganizer(event, organizerId);
+  const tier = editDomainTier(store, eventId, tierId, details);
+  return repository.saveTier(tier);
+}
+
+export const updateTier = editTier;
 
 // Publish an organizer's draft event with at least one tier.
 export async function publishEvent(repository, userId, eventId) {
@@ -72,27 +100,27 @@ export async function unpublishEvent(repository, userId, eventId) {
 }
 
 // Search only published summaries, reusing the domain's filtering and sorting rules.
-export async function searchEvents(repository, criteria, sortBy = "date") {
+export async function searchEvents(repository, criteria, sortBy = "date", clock = { now: () => new Date() }) {
   const store = await loadDomainStore(repository);
-  return searchDomainEvents(listEventSummaries(store), criteria, sortBy);
+  return searchDomainEvents(listEventSummaries(store, { now: clock.now() }), criteria, sortBy);
 }
 
 // List only the organizer's events, including drafts for their dashboard.
-export async function listOrganizerEvents(repository, userId) {
+export async function listOrganizerEvents(repository, userId, clock = { now: () => new Date() }) {
   const store = await loadDomainStore(repository);
   const ownedIds = new Set([...store.events.values()]
     .filter((event) => event.organizerId === userId)
     .map((event) => event.id));
-  return listEventSummaries(store, { publishedOnly: false })
+  return listEventSummaries(store, { publishedOnly: false, now: clock.now() })
     .filter((event) => ownedIds.has(event.id));
 }
 
 // Find a single published event for the public event detail page.
-export async function getPublicEvent(repository, eventId) {
+export async function getPublicEvent(repository, eventId, clock = { now: () => new Date() }) {
   const store = await loadDomainStore(repository);
   const event = store.events.get(eventId);
   if (!event || event.status !== "published") {
     throw new DomainError("NOT_FOUND", "Event " + eventId + " was not found.");
   }
-  return listEventSummaries(store).find((summary) => summary.id === eventId);
+  return listEventSummaries(store, { now: clock.now() }).find((summary) => summary.id === eventId);
 }

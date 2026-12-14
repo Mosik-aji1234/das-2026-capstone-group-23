@@ -81,13 +81,17 @@ async function prepareCheckIn() {
   }
 }
 
+function normalizeTicketCode(value) {
+  return value.replace(/\s+/g, "").trim();
+}
+
 // Send the selected event and signed ticket token to the staff-only API.
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = form.querySelector("button[type='submit']");
   button.disabled = true;
   try {
-    const result = await checkInTicket(eventSelect.value, codeInput.value.trim());
+    const result = await checkInTicket(eventSelect.value, normalizeTicketCode(codeInput.value));
     showStatus("Admit ticket " + result.reference + ". Checked in at " + result.checkedInAt + ".", "success");
     codeInput.value = "";
   } catch (error) {

@@ -1,6 +1,6 @@
 # Event Ticketing and Booking Platform
 
-A student capstone project for discovering events, publishing ticket tiers,
+Students of DSA group 23 capstone project for discovering events, publishing ticket tiers,
 booking and paying for tickets, managing refunds and waitlists, and checking
 attendees in with signed QR codes. The interface is called **Ticketly**.
 
