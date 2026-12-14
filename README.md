@@ -15,10 +15,10 @@ role or contribution if useful.
 | Participant name | Role or contribution |
 |---|---|
 | Moses Ajayi | Lead (active) |
-| Abdulhamid Salisu  | Co-lead (active) |
-| Micheal Obebe  |  Co-lead (active)  |
-| Ezeh Collins Chibuike | Partially active |
+| Abdulhamid Salisu  | (active) |
 | Balikis Gbemi Balogun | partially active |
+| Ezeh Collins Chibuike | Partially active |
+| Micheal Obebe | partially active |
 | Emmanuel Ezekulie | inactive |
 | Akinntayo Temiloluwa | inactive |
 | Akinola Stephen | inactive |
