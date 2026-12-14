@@ -98,6 +98,29 @@ export function createEvent(store, details) {
   return event;
 }
 
+// Edit the details of a draft event.
+export function editEvent(store, eventId, details) {
+  requireStore(store);
+  const event = findEvent(store, requireText(eventId, "Event id"));
+  if (event.status !== "draft") {
+    throw new DomainError("INVALID_STATE", "Only draft events can be edited.");
+  }
+  if (!details || typeof details !== "object" || Array.isArray(details)) {
+    throw new DomainError("VALIDATION", "Event details are required.");
+  }
+
+  event.title = requireText(details.title, "Event title");
+  event.city = requireText(details.city, "Event city");
+  event.venue = requireText(details.venue, "Event venue");
+  event.date = requireText(details.date, "Event date");
+  if (!isValidIsoDate(event.date)) {
+    throw new DomainError("VALIDATION", "Event date must be a real ISO date or timestamp.");
+  }
+  return event;
+}
+
+export const updateEvent = editEvent;
+
 // Publish an event only after its organizer has added at least one ticket tier.
 export function publishEvent(store, eventId) {
   requireStore(store);
@@ -186,6 +209,35 @@ export function addTier(store, eventId, details) {
   store.waitlists.set(tier.id, new Queue());
   return tier;
 }
+
+// Edit one ticket tier while its event remains a draft.
+export function editTier(store, eventId, tierId, details) {
+  requireStore(store);
+  const event = findEvent(store, requireText(eventId, "Event id"));
+  if (event.status !== "draft") {
+    throw new DomainError("INVALID_STATE", "Ticket tiers can only be edited on draft events.");
+  }
+  const tier = findTier(store, event, requireText(tierId, "Tier id"));
+  if (!details || typeof details !== "object" || Array.isArray(details)) {
+    throw new DomainError("VALIDATION", "Ticket tier details are required.");
+  }
+
+  const name = requireText(details.name, "Tier name");
+  if (!Number.isSafeInteger(details.priceKobo) || details.priceKobo < 0) {
+    throw new DomainError("VALIDATION", "Ticket price must be a whole number of kobo.");
+  }
+  requirePositiveInteger(details.capacity, "Ticket capacity");
+  if (details.capacity < tier.sold) {
+    throw new DomainError("INVALID_STATE", "Ticket capacity cannot be less than the number already sold.");
+  }
+
+  tier.name = name;
+  tier.priceKobo = details.priceKobo;
+  tier.capacity = details.capacity;
+  return tier;
+}
+
+export const updateTier = editTier;
 
 // Reserve tickets only after all inputs and capacity have passed validation.
 export function bookTickets(store, details) {

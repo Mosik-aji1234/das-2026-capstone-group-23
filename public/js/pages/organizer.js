@@ -1,6 +1,8 @@
 import {
   addTier,
   createEvent,
+  editEvent,
+  editTier,
   getCurrentUser,
   listOrganizerEvents,
   publishEvent,
@@ -69,6 +71,8 @@ function renderOrganizerEvent(event) {
   ];
 
   if (event.status === "draft") {
+    children.push(makeEventEditForm(event, message));
+    const existingTierForms = event.tiers.map((tier) => makeTierForm(event, message, tier));
     const tierForm = makeTierForm(event, message);
     const publish = el("button", {
       className: "button button-primary",
@@ -85,7 +89,7 @@ function renderOrganizerEvent(event) {
         publish.disabled = false;
       }
     });
-    children.push(tierForm, publish);
+    children.push(...existingTierForms, tierForm, publish);
   } else {
     const unpublish = el("button", { className: "button button-text", type: "button" }, "Unpublish event");
     unpublish.addEventListener("click", async () => {
@@ -104,32 +108,77 @@ function renderOrganizerEvent(event) {
   return el("article", { className: "organizer-event-card" }, children);
 }
 
-// Create a labelled ticket-tier form that saves its price as whole kobo.
-function makeTierForm(event, messageNode) {
-  const formId = "tier-form-" + event.id;
-  const name = el("input", { id: formId + "-name", name: "name", required: true });
-  const price = el("input", {
-    id: formId + "-price", name: "priceNaira", type: "number", min: 0, step: 1, required: true,
+// Edit draft event details without exposing edit controls for published events.
+function makeEventEditForm(event, messageNode) {
+  const formId = "event-edit-" + event.id;
+  const title = el("input", { id: formId + "-title", name: "title", required: true, value: event.title });
+  const city = el("input", { id: formId + "-city", name: "city", required: true, value: event.city });
+  const venue = el("input", { id: formId + "-venue", name: "venue", required: true, value: event.venue });
+  const date = el("input", {
+    id: formId + "-date", name: "date", type: "date", required: true,
+    value: event.date.slice(0, 10),
   });
-  const capacity = el("input", {
-    id: formId + "-capacity", name: "capacity", type: "number", min: 1, step: 1, required: true,
-  });
-  const form = el("form", { className: "tier-editor" }, [
-    el("div", { className: "field" }, [el("label", { htmlFor: name.id }, "Ticket tier name"), name]),
-    el("div", { className: "field" }, [el("label", { htmlFor: price.id }, "Price (₦)"), price]),
-    el("div", { className: "field" }, [el("label", { htmlFor: capacity.id }, "Capacity"), capacity]),
-    el("button", { className: "button button-secondary", type: "submit" }, "Add tier"),
+  const form = el("form", { className: "organizer-form" }, [
+    el("h3", {}, "Edit draft event"),
+    el("div", { className: "field" }, [el("label", { htmlFor: title.id }, "Event title"), title]),
+    el("div", { className: "field" }, [el("label", { htmlFor: city.id }, "City"), city]),
+    el("div", { className: "field" }, [el("label", { htmlFor: venue.id }, "Venue"), venue]),
+    el("div", { className: "field" }, [el("label", { htmlFor: date.id }, "Date"), date]),
+    el("button", { className: "button button-secondary", type: "submit" }, "Save event"),
   ]);
   form.addEventListener("submit", async (submitEvent) => {
     submitEvent.preventDefault();
     const button = form.querySelector("button[type='submit']");
     button.disabled = true;
     try {
-      await addTier(event.id, {
+      await editEvent(event.id, {
+        title: title.value,
+        city: city.value,
+        venue: venue.value,
+        date: date.value,
+      });
+      await loadEvents();
+    } catch (error) {
+      showCardMessage(messageNode, error?.error?.message ?? "The draft event could not be saved.");
+      button.disabled = false;
+    }
+  });
+  return form;
+}
+
+// Create a labelled ticket-tier form that saves its price as whole kobo.
+function makeTierForm(event, messageNode, tier = null) {
+  const formId = "tier-form-" + event.id + (tier ? "-" + tier.id : "-new");
+  const name = el("input", { id: formId + "-name", name: "name", required: true, value: tier?.name ?? "" });
+  const price = el("input", {
+    id: formId + "-price", name: "priceNaira", type: "number", min: 0, step: 1, required: true,
+    value: tier ? String(tier.priceKobo / 100) : "",
+  });
+  const capacity = el("input", {
+    id: formId + "-capacity", name: "capacity", type: "number", min: 1, step: 1, required: true,
+    value: tier ? String(tier.capacity) : "",
+  });
+  const form = el("form", { className: "tier-editor" }, [
+    el("div", { className: "field" }, [el("label", { htmlFor: name.id }, tier ? "Edit tier name" : "Ticket tier name"), name]),
+    el("div", { className: "field" }, [el("label", { htmlFor: price.id }, "Price (₦)"), price]),
+    el("div", { className: "field" }, [el("label", { htmlFor: capacity.id }, "Capacity"), capacity]),
+    el("button", { className: "button button-secondary", type: "submit" }, tier ? "Save tier" : "Add tier"),
+  ]);
+  form.addEventListener("submit", async (submitEvent) => {
+    submitEvent.preventDefault();
+    const button = form.querySelector("button[type='submit']");
+    button.disabled = true;
+    try {
+      const details = {
         name: name.value,
         priceKobo: Number(price.value) * 100,
         capacity: Number(capacity.value),
-      });
+      };
+      if (tier) {
+        await editTier(event.id, tier.id, details);
+      } else {
+        await addTier(event.id, details);
+      }
       await loadEvents();
     } catch (error) {
       showCardMessage(messageNode, error?.error?.message ?? "The ticket tier could not be saved.");
