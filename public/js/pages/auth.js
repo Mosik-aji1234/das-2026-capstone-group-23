@@ -3,6 +3,44 @@ import { el } from "../ui.js";
 
 const nextPage = new URLSearchParams(window.location.search).get("next");
 
+const rotatingText = document.querySelector("#auth-rotating-text");
+if (rotatingText && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const onLoginPage = window.location.pathname === "/login.html";
+  const messages = onLoginPage
+    ? [
+        "Log in to book tickets securely.",
+        "Keep every ticket in one place.",
+        "Manage your events with confidence.",
+      ]
+    : [
+        "Join Ticketly to book tickets securely.",
+        "Discover the next event worth attending.",
+        "Create once. Manage every ticket.",
+      ];
+  let messageIndex = 0;
+  let characterIndex = 0;
+  let deleting = false;
+
+  window.setInterval(() => {
+    const message = messages[messageIndex];
+
+    if (deleting) {
+      characterIndex -= 1;
+      rotatingText.textContent = message.slice(0, characterIndex);
+      if (characterIndex === 0) {
+        deleting = false;
+        messageIndex = (messageIndex + 1) % messages.length;
+      }
+    } else {
+      characterIndex += 1;
+      rotatingText.textContent = message.slice(0, characterIndex);
+      if (characterIndex === message.length) {
+        deleting = true;
+      }
+    }
+  }, 55);
+}
+
 // Show a success or error message without inserting HTML into the page.
 function showMessage(node, message, kind) {
   node.textContent = message;

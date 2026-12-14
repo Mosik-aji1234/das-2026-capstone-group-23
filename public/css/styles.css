@@ -50,7 +50,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .eyebrow { margin: 0 0 13px; color: var(--green); font-size: .68rem; letter-spacing: .16em; font-weight: 700; }
 .hero .eyebrow { color: #a9d4bd; }
 h1, h2, h3, p { margin-top: 0; }
-h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
+h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .hero h1 { font-size: clamp(3.1rem, 7vw, 5rem); line-height: .98; letter-spacing: -.075em; margin: 0 0 20px; }
 .hero h1 span { color: #abd4b7; }
 .hero-text { max-width: 410px; margin: 0; color: #d1e3d8; line-height: 1.65; font-size: .98rem; }
@@ -59,8 +59,7 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .hero-stamp span { font-size: .6rem; letter-spacing: .17em; }
 .hero-stamp strong { color: #b7e0c4; font: 700 1.35rem "Space Grotesk", sans-serif; }
 
-.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
-.section-heading .eyebrow { margin-bottom: 7px; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
 .section-heading h2 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1; margin: 0; letter-spacing: -.055em; }
 .result-count { margin: 0 0 3px; color: var(--muted); font-size: .87rem; }
 .filter-panel { display: grid; grid-template-columns: minmax(185px, 1.7fr) minmax(112px, 1fr) minmax(125px, 1fr) minmax(105px, 1fr) repeat(2, minmax(130px, 1fr)); align-items: end; gap: 13px; margin-bottom: 26px; padding: 19px; background: var(--white); border: 1px solid var(--line); border-radius: 13px; }
@@ -149,6 +148,7 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 .auth-page .section-heading { margin-bottom: 10px; }
 .auth-page h1, .dashboard-page h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.065em; }
 .auth-intro { color: var(--muted); }
+.auth-intro #auth-rotating-text { display: inline-block; min-height: 1.5em; color: var(--green-dark); font-weight: 700; }
 .auth-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; margin-top: 28px; }
 .auth-card { padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
 .auth-card h2 { margin: 0 0 19px; font-size: 1.35rem; letter-spacing: -.04em; }
@@ -251,5 +251,5 @@ h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }

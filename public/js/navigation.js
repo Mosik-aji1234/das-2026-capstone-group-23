@@ -18,7 +18,7 @@ export async function renderAccountNavigation(container) {
   }
   if (!user) {
     container.replaceChildren(
-      el("a", { className: "nav-account-link", href: "/login.html" }, "Log in"),
+      el("a", { className: "nav-account-link", href: "/login.html" }, "Log in / Sign up"),
     );
     return;
   }
