@@ -100,27 +100,27 @@ export async function unpublishEvent(repository, userId, eventId) {
 }
 
 // Search only published summaries, reusing the domain's filtering and sorting rules.
-export async function searchEvents(repository, criteria, sortBy = "date") {
+export async function searchEvents(repository, criteria, sortBy = "date", clock = { now: () => new Date() }) {
   const store = await loadDomainStore(repository);
-  return searchDomainEvents(listEventSummaries(store), criteria, sortBy);
+  return searchDomainEvents(listEventSummaries(store, { now: clock.now() }), criteria, sortBy);
 }
 
 // List only the organizer's events, including drafts for their dashboard.
-export async function listOrganizerEvents(repository, userId) {
+export async function listOrganizerEvents(repository, userId, clock = { now: () => new Date() }) {
   const store = await loadDomainStore(repository);
   const ownedIds = new Set([...store.events.values()]
     .filter((event) => event.organizerId === userId)
     .map((event) => event.id));
-  return listEventSummaries(store, { publishedOnly: false })
+  return listEventSummaries(store, { publishedOnly: false, now: clock.now() })
     .filter((event) => ownedIds.has(event.id));
 }
 
 // Find a single published event for the public event detail page.
-export async function getPublicEvent(repository, eventId) {
+export async function getPublicEvent(repository, eventId, clock = { now: () => new Date() }) {
   const store = await loadDomainStore(repository);
   const event = store.events.get(eventId);
   if (!event || event.status !== "published") {
     throw new DomainError("NOT_FOUND", "Event " + eventId + " was not found.");
   }
-  return listEventSummaries(store).find((summary) => summary.id === eventId);
+  return listEventSummaries(store, { now: clock.now() }).find((summary) => summary.id === eventId);
 }

@@ -15,11 +15,13 @@ renderAccountNavigation(document.querySelector("#account-nav"));
 // Show the event details, ticket tiers, and an initially hidden checkout panel.
 function renderEvent(event) {
   currentEvent = event;
+  const expired = event.status === "expired";
   const eventHero = el("section", { className: "event-detail-hero" }, [
     el("div", { className: "event-detail-copy" }, [
       el("p", { className: "eyebrow" }, [event.kind, event.city].filter(Boolean).join(" · ")),
       el("h1", {}, event.title),
       el("p", {}, formatEventDate(event.date) + " · " + event.venue),
+      ...(expired ? [el("p", { className: "expired-message" }, "Expired - booking is closed")] : []),
     ]),
     el("div", { className: "event-detail-art", "aria-hidden": "true" },
       el("span", {}, event.city.slice(0, 1).toLocaleUpperCase())),
@@ -114,6 +116,7 @@ function showPaymentMessage(node, message, kind) {
 // Build tier cards and disable the quantity form when a tier is sold out.
 function renderTiers(event, container = document.querySelector(".tier-list")) {
   if (!container) return;
+  const expired = event.status === "expired";
   const cards = event.tiers.map((tier, index) => {
     const soldOut = tier.available <= 0;
     const quantityId = "ticket-quantity-" + index;
@@ -125,16 +128,17 @@ function renderTiers(event, container = document.querySelector(".tier-list")) {
       max: Math.min(10, tier.available),
       value: 1,
       required: true,
-      disabled: soldOut || holdActive || paymentComplete,
+      disabled: expired || soldOut || holdActive || paymentComplete,
     });
     const chooseButton = el("button", {
       className: "button button-primary",
       type: "submit",
-      disabled: soldOut || holdActive || paymentComplete,
-    }, soldOut ? "Sold out" : "Continue to checkout");
+      disabled: expired || soldOut || holdActive || paymentComplete,
+    }, expired ? "Event expired" : soldOut ? "Sold out" : "Continue to checkout");
     const waitlistButton = el("button", {
       className: "button button-secondary",
       type: "button",
+      disabled: expired,
     }, "Join waitlist");
     const bookingForm = el("form", { className: "tier-bottom" }, [
       soldOut

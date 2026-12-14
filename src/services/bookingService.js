@@ -6,6 +6,7 @@ import { assertTransition } from "../domain/bookingStateMachine.js";
 import { calculateRefund } from "../domain/refundPolicy.js";
 import { systemClock } from "../lib/clock.js";
 import { signTicketToken } from "../lib/ticketToken.js";
+import { isEventExpired } from "../domain/refundPolicy.js";
 import { offerFreedSeatToWaitlist } from "./waitlistService.js";
 import { loadDomainStore } from "./domainStore.js";
 
@@ -35,11 +36,16 @@ export async function createBooking(repository, userId, details, clock = systemC
   }
 
   const store = await loadDomainStore(repository);
+  const event = await repository.getEvent(details.eventId);
+  if (event?.status === "published" && isEventExpired(event.date, clock.now())) {
+    throw new DomainError("EVENT_EXPIRED", "This event has already ended.");
+  }
   const booking = bookDomainTickets(store, {
     eventId: details.eventId,
     tierId: details.tierId,
     attendeeName: details.attendeeName ?? attendeeId,
     quantity: details.quantity,
+    now: clock.now(),
   });
   booking.userId = attendeeId;
   booking.createdAt = clock.now().toISOString();
@@ -52,7 +58,7 @@ export async function createBooking(repository, userId, details, clock = systemC
 }
 
 // Pay only for the caller's pending booking and never send card details to the mock gateway.
-export async function payBooking(repository, paymentGateway, userId, reference, options = {}) {
+export async function payBooking(repository, paymentGateway, userId, reference, options = {}, clock = systemClock) {
   const attendeeId = requireUserId(userId);
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw new DomainError("VALIDATION", "Payment options must be an object.");
@@ -64,6 +70,10 @@ export async function payBooking(repository, paymentGateway, userId, reference, 
   const booking = await requireOwnedBooking(repository, attendeeId, reference);
   if (booking.expiredAt) {
     throw new DomainError("BOOKING_EXPIRED", "This unpaid booking has expired.");
+  }
+  const event = await repository.getEvent(booking.eventId);
+  if (isEventExpired(event.date, clock.now())) {
+    throw new DomainError("EVENT_EXPIRED", "This event has already ended.");
   }
   assertTransition(booking.status, "paid");
 
@@ -87,6 +97,9 @@ export async function previewBookingRefund(repository, userId, reference, clock 
   const booking = await requireOwnedBooking(repository, attendeeId, reference);
   if (booking.status !== "paid") return { refundKobo: 0, status: booking.status };
   const event = await repository.getEvent(booking.eventId);
+  if (isEventExpired(event.date, clock.now())) {
+    return { refundKobo: 0, status: "no_show" };
+  }
   return {
     refundKobo: calculateRefund({ amountKobo: booking.totalKobo, startsAt: event.date, now: clock.now() }),
     status: booking.status,
@@ -108,8 +121,11 @@ export async function cancelBooking(repository, paymentGateway, userId, referenc
   if (booking.status !== "paid") {
     throw new DomainError("CONFLICT", "This booking has already been cancelled or refunded.");
   }
-  assertTransition(booking.status, "refunded");
   const event = await repository.getEvent(booking.eventId);
+  if (isEventExpired(event.date, clock.now())) {
+    throw new DomainError("EVENT_EXPIRED", "This event has already ended.");
+  }
+  assertTransition(booking.status, "refunded");
   const refundKobo = calculateRefund({
     amountKobo: booking.totalKobo,
     startsAt: event.date,
@@ -134,6 +150,10 @@ export async function listBookingsForUser(repository, userId, ticketSecret, cloc
   return bookings.filter((booking) => booking.userId === userId).map((booking) => ({
     ...booking,
     eventTitle: events.get(booking.eventId)?.title ?? "Event no longer available",
+    eventDate: events.get(booking.eventId)?.date ?? null,
+    eventExpired: events.has(booking.eventId)
+      ? isEventExpired(events.get(booking.eventId).date, clock.now())
+      : false,
     tierName: tiers.get(booking.tierId)?.name ?? "Ticket",
     ...(booking.status === "paid"
       ? { ticketCode: signTicketToken(booking.reference, ticketSecret, clock.now().getTime()) }

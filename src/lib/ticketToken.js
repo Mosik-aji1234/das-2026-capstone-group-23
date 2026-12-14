@@ -46,6 +46,9 @@ export function verifyTicketToken(token, secret) {
   } catch {
     throw new DomainError("INVALID", "Ticket code is invalid.");
   }
+  if (supplied.toString("base64url") !== pieces[2]) {
+    throw new DomainError("INVALID", "Ticket code is invalid.");
+  }
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     throw new DomainError("INVALID", "Ticket code is invalid.");
   }

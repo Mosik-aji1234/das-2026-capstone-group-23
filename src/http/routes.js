@@ -117,17 +117,17 @@ export function createApiRouter({
 
   router.add("GET", "/api/organizer/events", async ({ request }) => {
     const user = requireRole(await requireUser(request, repository, secret), "organizer");
-    return { status: 200, body: { events: await listOrganizerEvents(repository, user.id) } };
+    return { status: 200, body: { events: await listOrganizerEvents(repository, user.id, clock) } };
   });
 
   router.add("GET", "/api/events", async ({ url }) => {
     const { criteria, sortBy } = searchCriteria(url);
-    return { status: 200, body: { events: await searchEvents(repository, criteria, sortBy) } };
+    return { status: 200, body: { events: await searchEvents(repository, criteria, sortBy, clock) } };
   });
 
   router.add("GET", "/api/events/:id", async ({ params }) => ({
     status: 200,
-    body: { event: await getPublicEvent(repository, params.id) },
+    body: { event: await getPublicEvent(repository, params.id, clock) },
   }));
 
   router.add("POST", "/api/bookings", async ({ body, request }) => {
@@ -152,7 +152,7 @@ export function createApiRouter({
     const user = requireRole(await requireUser(request, repository, secret), "attendee");
     return {
       status: 200,
-      body: await payBooking(repository, paymentGateway, user.id, params.reference, body ?? {}),
+      body: await payBooking(repository, paymentGateway, user.id, params.reference, body ?? {}, clock),
     };
   });
 
