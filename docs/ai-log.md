@@ -118,7 +118,7 @@
   the reference cannot be used to discover that booking. No external packages
   or committed secrets were added; `AUTH_TOKEN_SECRET` is required at runtime.
 
-## Build 7: Prompt 2: Draft editing and separate authentication screens
+## Prompt 2: Draft editing and separate authentication screens
 **Name:** Micheal Obebe
 - **What I asked:** Let organizers edit draft event details and ticket tiers,
   and separate login and signup into dedicated browser pages.
@@ -131,7 +131,7 @@
   edit behavior. Tier capacity updates are rejected when they would fall below
   already-sold inventory. No unresolved product rules remain.
 
-## **Prompt 3:** Text-only auth page animation
+## Prompt 3: Text-only auth page animation
   **Name:** Micheal Obebe
 - **What I asked:** Add an image or video beside the login and signup pages,
   illustrating a person signing in or signing up to book tickets and securely
@@ -149,6 +149,63 @@
   The login and signup pages were also subsequently restored to their original
   layouts, so no illustration or text-animation changes remain in the page
   markup or styles.
+
+### Prompt 4: Publish confirmation dialog
+**Name:** Micheal Obebe
+- **What I asked:** After an organizer clicks Publish, show a centered
+  confirmation prompt over the dimmed dashboard and require a final publish
+  click.
+- **What came back:** The organizer dashboard opens a modal confirmation with
+  the event title and a final Publish event action; canceling leaves the event
+  as a draft.
+- **What was wrong with it (or "nothing"), and what I changed:** Publishing
+  originally happened on the first click. I added a confirmation step while
+  keeping API errors visible in the dialog.
+
+### Prompt 5: Keep checkout in the event page
+**Name:** Micheal Obebe
+- **What I asked:** Open checkout in a centered pop-up after Continue to
+  checkout, and let attendees pay there rather than scrolling to a form below
+  the event.
+- **What came back:** The event page presents the hold summary, countdown, and
+  payment form together in a modal dialog, with a way to return to the event
+  while the hold is active.
+- **What was wrong with it (or "nothing"), and what I changed:** A later browser
+  check found that ticket reservation succeeded but checkout did not open
+  because the UI queried a missing ticket-list link id. I added the id and made
+  setup errors visible. The browser check then completed payment directly in
+  the event dialog.
+
+### Prompt 6: Validate mock payment codes
+**Name:** Micheal Obebe
+- **What I asked:** Make `4242` approve, `4000` decline, and reject every other
+  code as invalid.
+- **What came back:** Both checkout forms accept only those two codes, and the
+  client rejects invalid input before sending a request. The API receives only
+  the mock decline flag, never the entered code.
+- **What was wrong with it (or "nothing"), and what I changed:** Previously,
+  any four digits other than `4000` mapped to approval. I added exact code
+  validation and a focused regression test.
+
+## Prompt 7: Confirmation dialogs and event-page checkout
+**Name:** Micheal Obebe
+- **What I asked:** Add centered confirmation pop-ups for publish, unpublish,
+  cancel, and check-in actions; dim and blur the page behind each prompt; keep
+  payment in the event-page checkout instead of moving it to My Tickets; and
+  move the ticket hold and payment form into a checkout pop-out. Treat `4242`
+  as approval and `4000` as decline, while rejecting every other payment code.
+- **What came back:** A reusable modal confirmation helper and the existing
+  publish, unpublish, booking-cancellation, and staff check-in actions now use
+  confirmation dialogs. The event page uses a checkout dialog for its ticket
+  summary, hold timer, and mock card form. Sold-out waitlist actions also use
+  confirmation before joining.
+- **What was wrong with it (or "nothing"), and what I changed:** The first
+  publish implementation performed the API action immediately, and some later
+  actions still used browser-native or missing confirmations. I added modal
+  final-action flows and a shared blur/dim backdrop style. Checkout setup later
+  failed because a ticket-list link id was missing; I restored that id so
+  reserving a tier opens the payment dialog directly. No delete operation was
+  added because the existing app has no event-delete API or rule.
 
 ## Build 8: Refunds, waitlists, and expiry
 **Name:** Moses Ajayi
@@ -171,44 +228,45 @@
   samples idempotently while preserving existing events. No external packages
   or secrets were added.
 
-## *Prompt 2:* Staff check-in QR code issue.
+### Prompt 2: Confirm cancellation and waitlist actions
 **Name:** Micheal Obebe
-- **What I asked:** Diagnose why a staff member sees "Ticket code is invalid"
-  when scanning or pasting an attendee ticket code. Fix the check-in flow so
-  staff use the exact signed ticket token rather than confusing it with the
-  visible booking reference.
-- **What came back:** The paid-ticket screen showed the QR code and booking
-  reference, but did not clearly display or expose the signed ticket token that
-  the `/api/checkin` endpoint verifies. The check-in page also only trimmed the
-  pasted code, while the QR scanner supplied the signed token directly.
-- **What was wrong with it (or "nothing"), and what I changed:** The
-  implementation was correct for QR verification but unclear for manual entry:
-  the signed token and the `ET-...` booking reference are different values.
-  I added the signed ticket code beneath each paid-ticket QR code, added a copy
-  button, clarified the staff check-in label and instructions, and normalized
-  pasted whitespace before sending the code to the API. The existing signed
-  token verification and check-in tests did not need to be changed.
+- **What I asked:** Use centered confirmation prompts for actions such as
+  canceling a booking and joining a waitlist; a delete action was also mentioned.
+- **What came back:** Cancellation and waitlist joining use confirmation
+  dialogs, and the paid-booking cancellation dialog previews the refund.
+- **What was wrong with it (or "nothing"), and what I changed:** The app has no
+  event-delete endpoint or UI action, so delete behavior was not invented.
+  Cancellation still uses the existing API and preserves the Build 8 refund
+  policy.
 
-## *Prompt 3:* Expired events, no-show bookings, and forged QR tests
+### Prompt 3: Request a refund after payment
 **Name:** Micheal Obebe
-- **What I asked:** When an event date has passed, prevent attendees from
-  booking or viewing the event as available, show the event as expired in
-  lists, and replace "Cancel and request refund" with a red, non-clickable
-  "No show" for paid past-event tickets. Diagnose and solve a failing staff
-  forged-ticket test.
-- **What came back:** An expiry helper for date-only and timestamp event dates,
-  expired status in event summaries, API checks for booking, payment and paid
-  cancellation, disabled expired-event controls, a red no-show label, a hardened
-  forged-ticket fixture, and canonical Base64URL-signature validation.
-- **What was wrong with it (or "nothing"), and what I changed:** The pure
-  inventory and older search tests must remain reusable with historical fixture
-  dates, so I kept the inventory domain compatible and enforced current-date
-  expiry in the booking and event services and API instead. The forged-ticket
-  assertion had modified the last Base64URL signature character; unused padding
-  bits can make that character decode to the same signature bytes. I changed
-  the test to alter a meaningful signature character and added canonical
-  encoding validation so non-canonical signatures are rejected. All 60 tests
-  pass.
+- **What I asked:** Follow the Build 8 guide and make the refund request
+  available after a booking has been paid.
+- **What came back:** Upcoming paid tickets now offer Cancel and request
+  refund, show the policy quote before confirmation, and display the recorded
+  refund amount after cancellation.
+- **What was wrong with it (or "nothing"), and what I changed:** The refund
+  preview and cancellation services already worked, but the My Tickets UI only
+  showed the action for pending bookings. I enabled it for eligible paid
+  bookings and tested the recorded refund amount in the attendee booking list.
+
+## Prompt 5: Paid refund request and ticket dates
+**Name:** Micheal Obebe
+- **What I asked:** Make a paid booking offer "Cancel and request refund" after
+  payment, preview the exact policy refund in a confirmation pop-up, show the
+  refunded amount after cancellation, and display the event date and payment
+  date on My Tickets.
+- **What came back:** The ticket card now includes event-date and payment-date
+  details, exposes refund cancellation for paid upcoming tickets, shows the
+  refund preview before confirmation, and displays the persisted refund amount
+  on refunded tickets. The API test list now also verifies returned event and
+  payment dates plus a refunded booking.
+- **What was wrong with it (or "nothing"), and what I changed:** The refund API,
+  policy, atomic seat release, and refund preview already existed, but My
+  Tickets restricted cancellation to pending bookings. I added paid tickets to
+  the cancel/refund action condition and kept expired paid tickets as no-show
+  records instead of allowing a refund.
 
 ## Build 9: QR check-in, CI, security, and demo-ready
 **Name:** Moses Ajayi
@@ -228,4 +286,95 @@
   outside packages were added; the two signing secrets are separately required
   at runtime.
 
+### Prompt 2: Clarify staff QR check-in codes
+**Name:** Micheal Obebe
+- **What I asked:** Diagnose "Ticket code is invalid" reports and make it clear
+  that staff must scan or paste the signed ticket token, not the booking
+  reference.
+- **What came back:** Paid tickets display the signed token below the QR, with
+  a copy button; staff instructions distinguish it from the `ET-...` reference
+  and pasted whitespace is normalized.
+- **What was wrong with it (or "nothing"), and what I changed:** The QR
+  verification itself was correct, but manual entry did not make the distinction
+  clear. I clarified the UI without weakening signature verification.
+
+### Prompt 3: Expired events and forged QR tests
+**Name:** Micheal Obebe
+- **What I asked:** Prevent booking or payment for past events, show expired
+  events and no-show tickets, and fix a failing forged-ticket test.
+- **What came back:** Expiry checks were added to event, booking, and payment
+  flows, and past paid tickets show a no-show label. Forged-ticket validation
+  and tests were hardened.
+- **What was wrong with it (or "nothing"), and what I changed:** Historical
+  domain/search fixtures must remain reusable, so current-date expiry is
+  enforced in the event and booking services instead. The forged fixture had
+  changed an unused Base64URL padding bit; I changed a meaningful signature
+  character and reject non-canonical signatures.
+
+### Prompt 4: Confirm staff check-in
+**Name:** Micheal Obebe
+- **What I asked:** Add the same final confirmation step to actions such as
+  checking in a ticket.
+- **What came back:** Staff confirm before the check-in request is sent.
+- **What was wrong with it (or "nothing"), and what I changed:** Check-in is
+  an admission action, so the confirmation precedes the existing atomic
+  check-in API call.
+
+### Prompt 5: Payment result, QR timing, and ticket dates
+**Name:** Micheal Obebe
+- **What I asked:** Show animated success, decline, and hold-expiry indicators;
+  limit payment to three attempts; announce QR generation and show the signed
+  QR after five seconds; use green, orange, and blinking red countdown states;
+  return to the event page when the hold expires; and show event and payment
+  dates on tickets.
+- **What came back:** Checkout and My Tickets show the payment outcomes and QR,
+  attempts are limited in the API and browser, the ten-minute countdown changes
+  color by remaining time, and ticket records display event and payment dates.
+- **What was wrong with it (or "nothing"), and what I changed:** The paid
+  timestamp and payment-attempt count were not persisted. I added them with a
+  preserving SQLite migration and verified direct event-page payment, delayed
+  QR display, and ticket information. The expired hold shows a cancellation
+  indicator and closes checkout to reveal the event page. All 61 tests passed.
+
+## Prompt 6: Event checkout, payment feedback, and refunds
+**Name:** Micheal Obebe
+- **What I asked:** Keep payment on the event page in its checkout dialog; give
+success and failure feedback; limit a booking to three payment attempts; show
+the signed ticket QR after a five-second generation notice; color the ten-minute
+hold countdown by urgency and return to the event page when it expires; show
+event and payment dates on tickets; and make the Build 8 refund request
+available after payment.
+
+**What came back:** Event-page checkout now handles payment directly, shows
+animated success, decline, and expiry indicators, and reveals the QR code with
+a link to My Tickets. Payment attempts and payment timestamps are persisted.
+The attendee's ticket list shows event, payment, and refund amounts, and paid
+upcoming tickets can be cancelled with a refund preview before confirmation.
+
+**What was wrong with it (or "nothing"), and what I changed:** The event page
+reserved the ticket but did not open checkout because its setup looked up a
+missing ticket-list link id. I added the id and made checkout setup errors
+visible on the page. The refund API and preview already existed, but the My
+Tickets action was restricted to pending bookings; I exposed it for paid,
+upcoming bookings. Payment attempt limits are enforced by the API as well as
+the browser, so a page reload cannot reset them. The payment code itself is
+still never sent to or stored by the server. A browser smoke test completed
+payment from the event dialog and displayed the QR; all 61 automated tests
+passed.
+
+## Prompt 7: Documentation and AI-log updates
+**Name:** Micheal Obebe
+- **What I asked:** Update the README, user stories, and AI log with the
+  direct event-page payment flow, three-attempt limit, animated success and
+  QR-generation feedback, countdown urgency colors, ticket dates, refund action,
+  and a record of every prompt in the appropriate build.
+- **What came back:** The README and user-story documentation now describe the
+  mock payment codes, direct checkout dialog, QR delay, countdown colors,
+  ticket dates, and refund preview. The AI log keeps the implementation mistakes
+  and corrections intact while organizing prompt entries by build.
+- **What was wrong with it (or "nothing"), and what I changed:** The payment
+  and interface enhancements had been placed under a generic post-Build-9
+  heading. I assigned Micheal Obebe's name to his prompt entries and moved the
+  prompt details into the respective Build 7, Build 8, and Build 9 sections
+  while preserving the existing prompt notes.
 

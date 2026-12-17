@@ -56,6 +56,7 @@ function sendError(response, error) {
       NOT_FOUND: 404,
       NOT_SOLD_OUT: 409,
       OFFER_EXPIRED: 409,
+      PAYMENT_ATTEMPTS_EXHAUSTED: 409,
       WRONG_EVENT: 409,
       DUPLICATE_SCAN: 409,
       RATE_LIMITED: 429,

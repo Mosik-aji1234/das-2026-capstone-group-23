@@ -10,13 +10,45 @@ import {
 } from "../api.js";
 import { renderAccountNavigation } from "../navigation.js";
 import { getSessionUser } from "../session.js";
-import { el, formatEventDate, formatMoney } from "../ui.js";
+import { confirmAction, el, formatEventDate, formatMoney } from "../ui.js";
 
 const statusNode = document.querySelector("#organizer-status");
 const eventList = document.querySelector("#organizer-events");
 const createSection = document.querySelector("#create-event-section");
 const createForm = document.querySelector("#create-event-form");
+const publishDialog = document.querySelector("#publish-confirmation");
+const publishEventName = document.querySelector("#publish-event-name");
+const publishError = document.querySelector("#publish-confirmation-error");
+const confirmPublish = document.querySelector("#confirm-publish");
+const cancelPublish = document.querySelector("#cancel-publish");
+let pendingPublish = null;
+let isPublishing = false;
 renderAccountNavigation(document.querySelector("#account-nav"));
+
+cancelPublish.addEventListener("click", () => publishDialog.close());
+publishDialog.addEventListener("cancel", (event) => {
+  if (isPublishing) event.preventDefault();
+});
+confirmPublish.addEventListener("click", async () => {
+  if (!pendingPublish || isPublishing) return;
+  isPublishing = true;
+  confirmPublish.disabled = true;
+  cancelPublish.disabled = true;
+  publishError.hidden = true;
+  try {
+    await publishEvent(pendingPublish.event.id);
+    publishDialog.close();
+    pendingPublish = null;
+    await loadEvents();
+  } catch (error) {
+    publishError.textContent = error?.error?.message ?? "This event could not be published.";
+    publishError.hidden = false;
+  } finally {
+    isPublishing = false;
+    confirmPublish.disabled = false;
+    cancelPublish.disabled = false;
+  }
+});
 
 // Display organizer dashboard progress and errors using plain text.
 function showStatus(message, kind = "") {
@@ -79,22 +111,25 @@ function renderOrganizerEvent(event) {
       type: "button",
       disabled: event.tiers.length === 0,
     }, "Publish event");
-    publish.addEventListener("click", async () => {
-      publish.disabled = true;
-      try {
-        await publishEvent(event.id);
-        await loadEvents();
-      } catch (error) {
-        showCardMessage(message, error?.error?.message ?? "This event could not be published.");
-        publish.disabled = false;
-      }
+    publish.addEventListener("click", () => {
+      pendingPublish = { event };
+      publishEventName.textContent = event.title;
+      publishError.hidden = true;
+      publishDialog.showModal();
     });
     children.push(...existingTierForms, tierForm, publish);
   } else {
     const unpublish = el("button", { className: "button button-text", type: "button" }, "Unpublish event");
     unpublish.addEventListener("click", async () => {
-      unpublish.disabled = true;
       try {
+        const confirmed = await confirmAction({
+          title: "Unpublish this event?",
+          message: "It will no longer be visible to attendees, but you can publish it again later.",
+          confirmLabel: "Unpublish event",
+          cancelLabel: "Keep published",
+        });
+        if (!confirmed) return;
+        unpublish.disabled = true;
         await unpublishEvent(event.id);
         await loadEvents();
       } catch (error) {

@@ -131,10 +131,22 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .tier-quantity input { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid #dce3dd; border-radius: 6px; background: #fbfcfa; }
 .sold-out-badge { display: inline-block; padding: 6px 9px; border-radius: 99px; background: #fae4df; color: var(--danger); font-size: .68rem; font-weight: 700; }
 .checkout-panel { margin-top: 28px; padding: clamp(20px, 4vw, 32px); border: 1px solid #b6d0c0; border-radius: 12px; background: #eef6f0; }
+.checkout-dialog { width: min(640px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; margin: auto; }
+.checkout-dialog::backdrop { background: rgb(17 31 25 / 48%); backdrop-filter: blur(5px); }
+.checkout-dialog-header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.checkout-dialog-header h2 { margin: 0 0 8px; font-size: 1.45rem; letter-spacing: -.04em; }
+.checkout-dialog-header p { margin: 0 0 20px; color: var(--muted); font-size: .82rem; }
+.checkout-dialog .checkout-close { flex: 0 0 auto; white-space: nowrap; }
+.checkout-resume { margin-top: 18px; }
 .checkout-panel h2 { margin: 0 0 8px; font-size: 1.45rem; letter-spacing: -.04em; }
 .checkout-panel > p { margin-bottom: 20px; color: var(--muted); font-size: .82rem; }
 .checkout-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 20px; font-size: .82rem; }
-.countdown { color: var(--green-dark); font-weight: 700; }
+.countdown { color: var(--muted); font-weight: 700; }
+.countdown-value { font-variant-numeric: tabular-nums; }
+.countdown-green { color: var(--green); }
+.countdown-orange { color: #b76516; }
+.countdown-red { color: var(--danger); animation: countdown-warning .85s ease-in-out infinite alternate; }
+@keyframes countdown-warning { from { opacity: 1; } to { opacity: .48; } }
 .checkout-form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; max-width: 570px; }
 .checkout-form .field { gap: 7px; }
 .checkout-help { grid-column: 1 / -1; margin: -4px 0 0; color: var(--muted); font-size: .7rem; }
@@ -142,6 +154,21 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .payment-message.error { color: #842d24; background: #fae4df; }
 .payment-message.success { color: #155b43; background: #dceee6; }
 .payment-message[hidden] { display: none; }
+.payment-result { display: flex; align-items: center; gap: 13px; margin: 16px 0; padding: 14px; border-radius: 9px; background: #edf4ef; }
+.payment-result[hidden], .qr-generation-status[hidden], .checkout-ticket-qr[hidden], .ticket-list-link[hidden] { display: none; }
+.payment-result p { margin: 0; font-weight: 700; line-height: 1.5; }
+.payment-result-success { color: var(--green-dark); background: #dceee6; }
+.payment-result-declined, .payment-result-failed, .payment-result-expired { color: #842d24; background: #fae4df; }
+.payment-result-icon { display: inline-grid; flex: 0 0 48px; width: 48px; height: 48px; place-items: center; border: 2px solid currentColor; border-radius: 50%; font-size: 1.8rem; font-weight: 700; line-height: 1; animation: payment-result-appear .45s cubic-bezier(.2, .8, .2, 1) both; }
+.payment-result-icon-small { flex-basis: 24px; width: 24px; height: 24px; margin-right: 7px; font-size: 1rem; vertical-align: middle; }
+.payment-result-icon-failed { color: var(--danger); }
+@keyframes payment-result-appear { from { opacity: 0; transform: scale(.55) rotate(-18deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+.qr-generation-status { display: flex; align-items: center; gap: 10px; margin: 12px 0; color: var(--green-dark); font-size: .82rem; font-weight: 700; }
+.qr-generation-status.error { color: var(--danger); }
+.qr-generating-icon { display: inline-block; width: 18px; height: 18px; flex: 0 0 18px; margin-right: 6px; border: 2px solid #b6d0c0; border-top-color: var(--green); border-radius: 50%; vertical-align: middle; animation: qr-generation-spin .8s linear infinite; }
+@keyframes qr-generation-spin { to { transform: rotate(360deg); } }
+.checkout-ticket-qr { margin: 12px 0; }
+.ticket-list-link { display: inline-block; margin-top: 12px; color: var(--green-dark); font-size: .82rem; font-weight: 700; }
 .expired-message { margin-top: 20px; color: var(--danger); font-weight: 700; }
 
 .auth-page { min-height: calc(100vh - 145px); padding-top: 35px; }
@@ -172,6 +199,14 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .organizer-events-section > h2 { margin: 0 0 17px; font-size: 1.55rem; letter-spacing: -.04em; }
 .organizer-event-list, .booking-list { display: grid; gap: 13px; }
 .organizer-event-card, .booking-card { padding: 20px; border: 1px solid var(--line); border-radius: 11px; background: var(--white); }
+.confirmation-dialog { width: min(460px, calc(100vw - 32px)); padding: 30px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: var(--white); box-shadow: 0 24px 70px rgb(18 38 29 / 24%); }
+.confirmation-dialog::backdrop { background: rgb(17 31 25 / 48%); backdrop-filter: blur(5px); }
+.confirmation-dialog .eyebrow { margin-bottom: 8px; }
+.confirmation-dialog h2 { margin: 0 0 10px; font-size: 1.5rem; letter-spacing: -.045em; }
+.confirmation-dialog > p:not(.eyebrow):not(.form-message) { color: var(--muted); font-size: .88rem; line-height: 1.55; }
+.confirmation-dialog > p strong { color: var(--ink); }
+.confirmation-actions { display: flex; justify-content: end; gap: 10px; margin-top: 22px; }
+.confirmation-actions .button-primary { flex: 0 0 auto; }
 .organizer-event-heading, .booking-card { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
 .organizer-event-heading h3, .booking-details h3 { margin: 0 0 5px; font-size: 1.08rem; letter-spacing: -.03em; }
 .organizer-event-heading p, .booking-details p { margin-bottom: 8px; color: var(--muted); font-size: .78rem; }
@@ -247,6 +282,7 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
   .auth-grid, .organizer-form { grid-template-columns: 1fr; }
   .auth-card { padding: 19px; }
   .organizer-event-heading { flex-direction: column; gap: 9px; }
+  .confirmation-dialog { padding: 24px; }
   .tier-editor { grid-template-columns: 1fr 1fr; }
   .tier-editor .field:first-child { grid-column: 1 / -1; }
   .tier-editor .button { grid-column: 1 / -1; }

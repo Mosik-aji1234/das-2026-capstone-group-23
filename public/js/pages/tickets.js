@@ -9,7 +9,7 @@ import {
 } from "../api.js";
 import { renderAccountNavigation } from "../navigation.js";
 import { getSessionUser } from "../session.js";
-import { el, formatMoney } from "../ui.js";
+import { confirmAction, el, formatDateTime, formatEventDate, formatMoney } from "../ui.js";
 import { renderQrCode } from "../qr.js";
 
 const statusNode = document.querySelector("#tickets-status");
@@ -76,6 +76,13 @@ function renderBooking(booking) {
     el("p", { className: "eyebrow" }, booking.reference),
     el("h3", {}, booking.eventTitle),
     el("p", {}, booking.tierName + " · " + booking.quantity + (booking.quantity === 1 ? " ticket" : " tickets")),
+    el("p", {}, "Event date · " + formatEventDate(booking.eventDate)),
+    ...(booking.status === "paid" || booking.status === "checked_in"
+      ? [el("p", {}, "Payment date · " + (booking.paidAt ? formatDateTime(booking.paidAt) : "Unavailable"))]
+      : []),
+    ...(booking.status === "refunded"
+      ? [el("p", {}, "Refund amount · " + formatMoney(booking.refundKobo))]
+      : []),
     el("p", { className: "booking-total" }, formatMoney(booking.totalKobo)),
   ]);
   const status = el("span", { className: "status-pill status-" + booking.status }, booking.status);
@@ -117,7 +124,7 @@ function renderBooking(booking) {
     actions.append(el("span", { className: "no-show", role: "text" }, "No show"));
   }
   if (booking.status === "pending" && !booking.eventExpired) actions.append(renderPaymentForm(booking));
-  if (booking.status === "pending" && !booking.eventExpired) {
+  if ((booking.status === "paid" || booking.status === "pending") && !booking.eventExpired) {
     const cancel = el("button", { className: "button button-text", type: "button" },
       booking.status === "paid" ? "Cancel and request refund" : "Cancel booking");
     cancel.addEventListener("click", async () => {
@@ -127,7 +134,13 @@ function renderBooking(booking) {
         const message = booking.status === "paid"
           ? "Cancel this booking? Your refund will be " + formatMoney(quote.refundKobo) + "."
           : "Cancel this unpaid booking and release its tickets?";
-        if (!window.confirm(message)) {
+        const confirmed = await confirmAction({
+          title: "Cancel this booking?",
+          message,
+          confirmLabel: booking.status === "paid" ? "Cancel and request refund" : "Cancel booking",
+          cancelLabel: "Keep booking",
+        });
+        if (!confirmed) {
           cancel.disabled = false;
           return;
         }
@@ -145,30 +158,74 @@ function renderBooking(booking) {
 
 // Let an attendee pay for a pending booking, including one created from a waitlist offer.
 function renderPaymentForm(booking) {
+  const maxAttempts = 3;
+  let attempts = booking.paymentAttempts ?? 0;
   const code = el("input", {
     name: "cardCode", type: "text", inputMode: "numeric", autoComplete: "off",
-    minLength: 4, maxLength: 4, pattern: "[0-9]{4}", placeholder: "4242", required: true,
+    minLength: 4, maxLength: 4, pattern: "(4242|4000)", placeholder: "4242", required: true,
+    title: "Enter 4242 to approve or 4000 to simulate a decline.",
     "aria-label": "Mock card code",
   });
   const message = el("p", { className: "payment-message", role: "status", hidden: true });
+  const ticketLink = el("a", {
+    className: "ticket-list-link",
+    href: "/tickets.html#ticket-list",
+    hidden: true,
+  }, "View my tickets");
   const form = el("form", { className: "inline-payment" }, [
     code,
-    el("button", { className: "button button-primary", type: "submit" }, "Pay now"),
+    el("button", {
+      className: "button button-primary",
+      type: "submit",
+      disabled: attempts >= maxAttempts,
+    }, "Pay now"),
     message,
+    ticketLink,
   ]);
+  if (attempts >= maxAttempts) {
+    code.disabled = true;
+    message.replaceChildren(
+      el("span", { className: "payment-result-icon payment-result-icon-small payment-result-icon-failed", "aria-hidden": "true" }, "×"),
+      document.createTextNode("Payment attempts used. This booking can no longer be paid."),
+    );
+    message.className = "payment-message error";
+    message.hidden = false;
+  }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector("button");
+    if (attempts >= maxAttempts) return;
     button.disabled = true;
+    attempts += 1;
     try {
       await pay(booking.reference, { cardCode: code.value });
-      await loadTickets();
+      message.replaceChildren(
+        el("span", { className: "payment-result-icon payment-result-icon-small", "aria-hidden": "true" }, "✓"),
+        el("span", { className: "qr-generating-icon", "aria-hidden": "true" }),
+        document.createTextNode("Payment successful. Your ticket QR code is being generated…"),
+      );
+      message.className = "payment-message success";
+      message.hidden = false;
+      ticketLink.hidden = false;
+      window.setTimeout(() => { loadTickets(); }, 5000);
     } catch (error) {
-      message.textContent = error?.error?.message ?? "Payment could not be completed.";
+      const errorMessage = error?.error?.message ?? "Payment could not be completed.";
+      if (error?.error?.code === "PAYMENT_ATTEMPTS_EXHAUSTED") attempts = maxAttempts;
+      if (attempts >= maxAttempts) {
+        message.replaceChildren(
+          el("span", { className: "payment-result-icon payment-result-icon-small payment-result-icon-failed", "aria-hidden": "true" }, "×"),
+          document.createTextNode("Payment failed after three attempts. " + errorMessage),
+        );
+        code.disabled = true;
+      } else {
+        message.textContent = errorMessage + " Attempt " + attempts + " of " + maxAttempts + ".";
+      }
       message.className = "payment-message error";
       message.hidden = false;
-      button.disabled = false;
+      if (attempts >= maxAttempts) button.disabled = true;
     }
+    if (attempts < maxAttempts && !ticketLink.hidden) button.disabled = true;
+    else if (attempts < maxAttempts) button.disabled = false;
   });
   return form;
 }

@@ -76,16 +76,23 @@ export async function payBooking(repository, paymentGateway, userId, reference, 
     throw new DomainError("EVENT_EXPIRED", "This event has already ended.");
   }
   assertTransition(booking.status, "paid");
+  if ((booking.paymentAttempts ?? 0) >= 3) {
+    throw new DomainError("PAYMENT_ATTEMPTS_EXHAUSTED", "You have used all three payment attempts for this booking.");
+  }
 
   const payment = await paymentGateway.charge({ decline: options.decline === true });
+  booking.paymentAttempts = (booking.paymentAttempts ?? 0) + 1;
   if (payment.status === "declined") {
+    await repository.saveBooking(booking);
     throw new DomainError("PAYMENT_DECLINED", "The mock payment was declined. Try again.");
   }
   if (payment.status !== "succeeded") {
+    await repository.saveBooking(booking);
     throw new DomainError("PAYMENT_FAILED", "The mock payment could not be completed.");
   }
 
   booking.status = "paid";
+  booking.paidAt = clock.now().toISOString();
   booking.paymentTransactionId = payment.transactionId;
   await repository.saveBooking(booking);
   return { booking, payment: { status: payment.status } };
