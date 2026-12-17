@@ -82,7 +82,12 @@ test("API supports organizer setup and attendee booking, payment, and cancellati
         : { status: "succeeded", transactionId: "mock-transaction-1" };
     },
   };
-  const port = await startApi(t, { repository, paymentGateway });
+  const paymentTime = "2029-03-19T14:25:00.000Z";
+  const port = await startApi(t, {
+    repository,
+    paymentGateway,
+    clock: { now: () => new Date(paymentTime) },
+  });
   const organizer = await account(port, "organizer@example.test", "organizer");
   const attendee = await account(port, "attendee@example.test", "attendee");
   const anotherAttendee = await account(port, "second@example.test", "attendee");
@@ -150,8 +155,12 @@ test("API supports organizer setup and attendee booking, payment, and cancellati
     body: { decline: false },
   });
   assert.equal(paid.body.booking.status, "paid");
+  assert.equal(paid.body.booking.paidAt, paymentTime);
   assert.equal(paid.body.payment.status, "succeeded");
   assert.equal(chargeCalls, 2);
+  const attendeeBookings = await request(port, "GET", "/api/bookings", { token: attendee });
+  assert.equal(attendeeBookings.body.bookings[0].eventDate, event.date);
+  assert.equal(attendeeBookings.body.bookings[0].paidAt, paymentTime);
 
   const paidAgain = await request(port, "POST", "/api/bookings/" + booking.reference + "/pay", {
     token: attendee,
@@ -166,10 +175,34 @@ test("API supports organizer setup and attendee booking, payment, and cancellati
   assert.equal(cancelledPaid.statusCode, 200);
   assert.equal(cancelledPaid.body.booking.status, "refunded");
   assert.equal(cancelledPaid.body.booking.refundKobo, booking.totalKobo);
+  const refundedBookings = await request(port, "GET", "/api/bookings", { token: attendee });
+  const refundedBooking = refundedBookings.body.bookings.find((item) => item.reference === booking.reference);
+  assert.equal(refundedBooking.status, "refunded");
+  assert.equal(refundedBooking.refundKobo, booking.totalKobo);
   const cancelledAgain = await request(port, "POST", "/api/bookings/" + booking.reference + "/cancel", {
     token: attendee,
   });
   assertApiError(cancelledAgain, 409, "CONFLICT");
+
+  const retryBooking = await request(port, "POST", "/api/bookings", {
+    token: attendee,
+    body: { eventId: event.id, tierId: tier.id, quantity: 1 },
+  });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const retry = await request(port, "POST", "/api/bookings/" + retryBooking.body.booking.reference + "/pay", {
+      token: attendee,
+      body: { decline: true },
+    });
+    assertApiError(retry, 402, "PAYMENT_DECLINED");
+  }
+  assert.equal((await repository.getBookingByReference(retryBooking.body.booking.reference)).paymentAttempts, 3);
+  const callsAfterThreeAttempts = chargeCalls;
+  const exhausted = await request(port, "POST", "/api/bookings/" + retryBooking.body.booking.reference + "/pay", {
+    token: attendee,
+    body: { decline: false },
+  });
+  assertApiError(exhausted, 409, "PAYMENT_ATTEMPTS_EXHAUSTED");
+  assert.equal(chargeCalls, callsAfterThreeAttempts);
 });
 
 test("API enforces roles, event ownership, and private attendee booking access", async (t) => {

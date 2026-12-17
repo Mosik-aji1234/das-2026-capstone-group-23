@@ -82,9 +82,18 @@ export async function createBooking(details) {
 
 // Pay without sending the mock card code to the API or storing it.
 export async function pay(reference, cardDetails = {}) {
+  const cardCode = String(cardDetails.cardCode ?? "").trim();
+  if (cardCode !== "4242" && cardCode !== "4000") {
+    throw {
+      error: {
+        code: "INVALID_CARD_CODE",
+        message: "Use 4242 to approve or 4000 to simulate a decline.",
+      },
+    };
+  }
   return request("/api/bookings/" + encodeURIComponent(reference) + "/pay", {
     method: "POST",
-    body: { decline: String(cardDetails.cardCode ?? "").trim() === "4000" },
+    body: { decline: cardCode === "4000" },
   });
 }
 
@@ -115,7 +124,7 @@ export async function acceptWaitlistOffer(id) {
   return request("/api/waitlist/" + encodeURIComponent(id) + "/accept", { method: "POST" });
 }
 
-// Ask staff check-in to verify and atomically admit a signed ticket code.
+// Ask staff check-in to verify and automically admit a signed ticket code.
 export async function checkInTicket(eventId, code) {
   return request("/api/checkin", { method: "POST", body: { eventId, code } });
 }

@@ -24,6 +24,48 @@ export function el(tag, props = {}, children = []) {
   return node;
 }
 
+let confirmationSequence = 0;
+
+// Ask for confirmation in a modal dialog and return whether the action was accepted.
+export function confirmAction({ title, message, confirmLabel, cancelLabel }) {
+  const id = "action-confirmation-" + ++confirmationSequence;
+  const dialog = el("dialog", {
+    className: "confirmation-dialog",
+    "aria-labelledby": id + "-title",
+    "aria-describedby": id + "-message",
+  }, [
+    el("h2", { id: id + "-title" }, title),
+    el("p", { id: id + "-message" }, message),
+  ]);
+  const actions = el("div", { className: "confirmation-actions" });
+  const cancel = el("button", {
+    className: "button button-text",
+    type: "button",
+    autofocus: true,
+  }, cancelLabel);
+  const confirm = el("button", {
+    className: "button button-primary",
+    type: "button",
+  }, confirmLabel);
+  actions.append(cancel, confirm);
+  dialog.append(actions);
+
+  return new Promise((resolve) => {
+    let confirmed = false;
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(confirmed);
+    }, { once: true });
+    cancel.addEventListener("click", () => dialog.close());
+    confirm.addEventListener("click", () => {
+      confirmed = true;
+      dialog.close();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 // Format whole kobo as a rounded Naira amount in one place for all pages.
 export function formatMoney(priceKobo) {
   if (!Number.isSafeInteger(priceKobo) || priceKobo < 0) {
@@ -45,5 +87,15 @@ export function formatEventDate(value) {
     day: "numeric",
     month: "short",
     year: "numeric",
+  }).format(date);
+}
+
+// Show a full local date and time for payment records.
+export function formatDateTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-NG", {
+    dateStyle: "medium",
+    timeStyle: "short",
   }).format(date);
 }

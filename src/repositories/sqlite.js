@@ -43,6 +43,8 @@ function bookingRecord(row) {
     totalKobo: row.total_kobo,
     status: row.status,
     createdAt: row.created_at,
+    ...(row.paid_at ? { paidAt: row.paid_at } : {}),
+    paymentAttempts: row.payment_attempts ?? 0,
     ...(row.expired_at ? { expiredAt: row.expired_at } : {}),
     refundKobo: row.refund_kobo ?? 0,
     ...(row.checked_in_at ? { checkedInAt: row.checked_in_at } : {}),
@@ -193,20 +195,23 @@ export class SqliteRepository {
     this.database.prepare(`
       INSERT INTO bookings (
         id, reference, event_id, tier_id, user_id, attendee_name,
-        quantity, total_kobo, status, payment_transaction_id, created_at, expired_at, refund_kobo, checked_in_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        quantity, total_kobo, status, payment_transaction_id, paid_at, payment_attempts, created_at, expired_at, refund_kobo, checked_in_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         reference = excluded.reference, event_id = excluded.event_id,
         tier_id = excluded.tier_id, user_id = excluded.user_id,
         attendee_name = excluded.attendee_name, quantity = excluded.quantity,
         total_kobo = excluded.total_kobo, status = excluded.status,
         payment_transaction_id = excluded.payment_transaction_id,
+        paid_at = excluded.paid_at,
+        payment_attempts = excluded.payment_attempts,
         created_at = excluded.created_at, expired_at = excluded.expired_at,
         refund_kobo = excluded.refund_kobo, checked_in_at = excluded.checked_in_at
     `).run(
       booking.id, booking.reference, booking.eventId, booking.tierId, booking.userId,
       booking.attendeeName, booking.quantity, booking.totalKobo, booking.status,
-      booking.paymentTransactionId ?? null, booking.createdAt ?? new Date().toISOString(),
+      booking.paymentTransactionId ?? null, booking.paidAt ?? null, booking.paymentAttempts ?? 0,
+      booking.createdAt ?? new Date().toISOString(),
       booking.expiredAt ?? null, booking.refundKobo ?? 0, booking.checkedInAt ?? null,
     );
     return this.getBooking(booking.id);
@@ -228,11 +233,11 @@ export class SqliteRepository {
       this.database.prepare(`
         INSERT INTO bookings (
           id, reference, event_id, tier_id, user_id, attendee_name,
-          quantity, total_kobo, status, payment_transaction_id, created_at, expired_at, refund_kobo, checked_in_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          quantity, total_kobo, status, payment_transaction_id, paid_at, payment_attempts, created_at, expired_at, refund_kobo, checked_in_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         booking.id, booking.reference, booking.eventId, booking.tierId, booking.userId,
-        booking.attendeeName, booking.quantity, booking.totalKobo, booking.status, null,
+        booking.attendeeName, booking.quantity, booking.totalKobo, booking.status, null, null, 0,
         booking.createdAt ?? new Date().toISOString(), booking.expiredAt ?? null, booking.refundKobo ?? 0,
         booking.checkedInAt ?? null,
       );

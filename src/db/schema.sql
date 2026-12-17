@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   total_kobo INTEGER NOT NULL CHECK (total_kobo >= 0),
   status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in')),
   payment_transaction_id TEXT,
+  paid_at TEXT,
+  payment_attempts INTEGER NOT NULL DEFAULT 0 CHECK (payment_attempts BETWEEN 0 AND 3),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expired_at TEXT,
   refund_kobo INTEGER NOT NULL DEFAULT 0 CHECK (refund_kobo >= 0),

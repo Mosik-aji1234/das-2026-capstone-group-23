@@ -21,6 +21,7 @@ export function openDatabase(databasePath = DEFAULT_DATABASE_PATH) {
   migrateUsers(database);
   migrateBuild8(database);
   migrateBuild9(database);
+  migrateBuild10(database);
   return database;
 }
 
@@ -137,4 +138,13 @@ function migrateBuild9(database) {
     }
   }
   database.exec("CREATE INDEX IF NOT EXISTS idx_bookings_tier_id ON bookings(tier_id);");
+}
+
+// Record when a booking's mock payment succeeded.
+function migrateBuild10(database) {
+  const columns = new Set(database.prepare("PRAGMA table_info(bookings)").all().map((row) => row.name));
+  if (!columns.has("paid_at")) database.exec("ALTER TABLE bookings ADD COLUMN paid_at TEXT;");
+  if (!columns.has("payment_attempts")) {
+    database.exec("ALTER TABLE bookings ADD COLUMN payment_attempts INTEGER NOT NULL DEFAULT 0 CHECK (payment_attempts BETWEEN 0 AND 3);");
+  }
 }

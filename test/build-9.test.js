@@ -56,6 +56,8 @@ async function setupCheckinApi(t, clock) {
     id: "booking-one", reference: REFERENCE, eventId: "event-one", tierId: "tier-one",
     userId: "attendee", attendeeName: "Attendee", quantity: 1, totalKobo: 50000,
     status: "paid", paymentTransactionId: "transaction-one", createdAt: "2030-01-01T00:00:00.000Z",
+    paidAt: "2030-01-02T00:00:00.000Z",
+    paymentAttempts: 1,
   });
 
   const server = createApplication({ repository, tokenSecret: AUTH_SECRET, ticketTokenSecret: TICKET_SECRET, clock });
@@ -78,6 +80,9 @@ async function setupCheckinApi(t, clock) {
 test("paid bookings expose a signed QR payload with no personal data", async (t) => {
   const { port, attendee } = await setupCheckinApi(t);
   const response = await request(port, "GET", "/api/bookings", { token: attendee });
+  assert.equal(response.body.bookings[0].paidAt, "2030-01-02T00:00:00.000Z");
+  assert.equal(response.body.bookings[0].paymentAttempts, 1);
+  assert.equal(response.body.bookings[0].eventDate, "2030-06-01");
   const code = response.body.bookings[0].ticketCode;
   assert.ok(code.length < 78, "ticket codes fit the bundled QR encoder");
   assert.deepEqual(verifyTicketToken(code, TICKET_SECRET), {

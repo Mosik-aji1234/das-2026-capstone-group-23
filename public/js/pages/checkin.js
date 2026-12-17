@@ -1,6 +1,6 @@
 import { checkInTicket, getCurrentUser, listEvents } from "../api.js";
 import { renderAccountNavigation } from "../navigation.js";
-import { el } from "../ui.js";
+import { confirmAction, el } from "../ui.js";
 
 const form = document.querySelector("#checkin-form");
 const statusNode = document.querySelector("#checkin-status");
@@ -91,6 +91,13 @@ form.addEventListener("submit", async (event) => {
   const button = form.querySelector("button[type='submit']");
   button.disabled = true;
   try {
+    const confirmed = await confirmAction({
+      title: "Check in this ticket?",
+      message: "This will admit the attendee to " + (eventSelect.selectedOptions[0]?.textContent ?? "the selected event") + ".",
+      confirmLabel: "Check in",
+      cancelLabel: "Go back",
+    });
+    if (!confirmed) return;
     const result = await checkInTicket(eventSelect.value, normalizeTicketCode(codeInput.value));
     showStatus("Admit ticket " + result.reference + ". Checked in at " + result.checkedInAt + ".", "success");
     codeInput.value = "";
